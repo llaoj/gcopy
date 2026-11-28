@@ -17,6 +17,7 @@ import { browserName, isIOS } from "react-device-detect";
 
 type HistoryItemProps = {
   item: HistoryItemEntity;
+  rowNumber?: number;
   addLog: (log: Log) => void;
   onShare: (item: HistoryItemEntity) => Promise<boolean>;
   isNew?: boolean;
@@ -29,6 +30,7 @@ function arePropsEqual(
 ) {
   return (
     prevProps.isNew === nextProps.isNew &&
+    prevProps.rowNumber === nextProps.rowNumber &&
     prevProps.onShare === nextProps.onShare &&
     prevProps.item.createdAt === nextProps.item.createdAt &&
     prevProps.item.pin === nextProps.item.pin &&
@@ -42,6 +44,7 @@ function arePropsEqual(
 // 使用 React.memo 包裹组件，配合自定义比较函数实现局部刷新
 const HistoryItem = memo(function HistoryItem({
   item,
+  rowNumber,
   addLog,
   onShare,
   isNew,
@@ -189,7 +192,7 @@ const HistoryItem = memo(function HistoryItem({
               <path d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z" />
             </svg>
           ) : (
-            <span>{item.index}</span>
+            <span>{rowNumber}</span>
           )}
         </span>
         <span className="flex-1 min-w-0 h-full flex items-center px-2">

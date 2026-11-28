@@ -7,7 +7,7 @@ const maxSubscribersPerUser = 16
 // ClipboardEvent is the lightweight clipboard metadata pushed to SSE listeners
 // when a user's clipboard on the wall changes.
 type ClipboardEvent struct {
-	Index      int    `json:"index"`
+	Index      int64  `json:"index"`
 	Type       string `json:"type,omitempty"`
 	ClientName string `json:"clientName,omitempty"`
 }

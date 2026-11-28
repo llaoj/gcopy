@@ -59,7 +59,7 @@ Use the established domain terms consistently across Go and TypeScript. Prefer p
 ### Core domain glossary
 
 - **`Clipboard`** (`gcopy.Clipboard` in Go, `Clipboard` in TS) — a synchronized clipboard payload:
-  - `index` (`Index int` in Go, `index: number` in TS) — monotonic per-user version (`1, 2, ...`; `0` means empty). Always numeric in Go, TypeScript models, `ClipboardCursor`, and SSE JSON; stringify only at the HTTP `X-Index` header boundary.
+  - `index` (`Index int64` in Go, `index: number` in TS) — monotonic per-user version in Unix milliseconds (`0` means empty). Always numeric in Go, TypeScript models, `ClipboardCursor`, and SSE JSON; stringify only at the HTTP `X-Index` header boundary.
   - `blobId` (`blobId: string` in TS) — 16-char SHA-256 hex prefix (`hashBlob`) used for client-side content deduplication.
   - `type` (`gcopy.TypeText` / `TypeScreenshot` / `TypeFile` in Go, `ClipboardType = "text" | "screenshot" | "file"` in TS).
   - `fileName` (`FileName string` in Go, `fileName?: string` in TS) — file name when `type === "file"` (URL-encoded in `X-FileName`).

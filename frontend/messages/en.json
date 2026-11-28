@@ -100,7 +100,7 @@
       "recommendedBrowsers": "On {os}, recommend using {browsers} browser.",
       "readQuickInputSuccess": "Read the quick input text.",
       "pinLimit": "You can pin up to 10 items.",
-      "specialClipboardPleasePaste": "Special clipboard content detected (e.g. a WeChat image). Press Ctrl+V (Mac: Cmd+V) to paste it."
+      "specialClipboardPleasePaste": "Nothing readable on the clipboard. If you copied a special image (e.g. WeChat), press Ctrl+V (Mac: Cmd+V) to paste it; otherwise click Cancel."
     }
   }
 }

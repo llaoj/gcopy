@@ -144,10 +144,11 @@ export default function History({
             onShare={onShare}
           />
         ))}
-        {recentItems.map((item) => (
+        {recentItems.map((item, rowIndex) => (
           <HistoryItem
             key={item.createdAt}
             item={item}
+            rowNumber={rowIndex + 1}
             addLog={stableAddLog}
             onShare={onShare}
             isNew={item.createdAt === newId}

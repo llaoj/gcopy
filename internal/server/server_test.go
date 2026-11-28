@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/sessions"
@@ -126,8 +128,9 @@ func TestBearerTokenCurlPushAndPull(t *testing.T) {
 	if wPush.Code != http.StatusOK {
 		t.Fatalf("push status = %d, body = %s", wPush.Code, wPush.Body.String())
 	}
-	if wPush.Header().Get("X-Index") != "1" {
-		t.Fatalf("X-Index = %q, want 1", wPush.Header().Get("X-Index"))
+	pushedIndex, err := strconv.ParseInt(wPush.Header().Get(gcopy.HeaderIndex), 10, 64)
+	if err != nil || pushedIndex <= 0 {
+		t.Fatalf("X-Index = %q, expected positive Unix-ms integer", wPush.Header().Get(gcopy.HeaderIndex))
 	}
 
 	// 3. Pull back via Bearer token and verify inferred type, MIME, and clientName.
@@ -270,6 +273,11 @@ func TestClipboardEdgeCasesAndConcurrency(t *testing.T) {
 		t.Fatalf("file push status = %d", recFilePush.Code)
 	}
 
+	fileIndex := recFilePush.Header().Get(gcopy.HeaderIndex)
+	if fileIndex == "" || fileIndex == "0" {
+		t.Fatalf("expected non-zero X-Index on file push, got %q", fileIndex)
+	}
+
 	recFilePull := httptest.NewRecorder()
 	reqFilePull := httptest.NewRequest(http.MethodGet, "/api/v1/clipboard", nil)
 	reqFilePull.Header.Set("Authorization", "Bearer G8K2P9X4")
@@ -281,15 +289,20 @@ func TestClipboardEdgeCasesAndConcurrency(t *testing.T) {
 	recUpToDate := httptest.NewRecorder()
 	reqUpToDate := httptest.NewRequest(http.MethodGet, "/api/v1/clipboard", nil)
 	reqUpToDate.Header.Set("Authorization", "Bearer G8K2P9X4")
-	reqUpToDate.Header.Set(gcopy.HeaderIndex, "1")
+	reqUpToDate.Header.Set(gcopy.HeaderIndex, fileIndex)
 	router.ServeHTTP(recUpToDate, reqUpToDate)
-	if recUpToDate.Code != http.StatusOK || recUpToDate.Body.Len() != 0 || recUpToDate.Header().Get(gcopy.HeaderIndex) != "1" {
-		t.Fatalf("up-to-date pull should return empty body with X-Index=1, got code=%d len=%d", recUpToDate.Code, recUpToDate.Body.Len())
+	if recUpToDate.Code != http.StatusOK || recUpToDate.Body.Len() != 0 || recUpToDate.Header().Get(gcopy.HeaderIndex) != fileIndex {
+		t.Fatalf("up-to-date pull should return empty body with X-Index=%s, got code=%d len=%d", fileIndex, recUpToDate.Code, recUpToDate.Body.Len())
 	}
 
-	// 5. Concurrent uploads serialize Index monotonically without collision.
+	// 5. Concurrent uploads within the same millisecond serialize Index strictly without collision.
 	const workers = 10
-	var wg sync.WaitGroup
+	var (
+		wg          sync.WaitGroup
+		indicesMu   sync.Mutex
+		seenIndices = make(map[int64]struct{}, workers)
+		maxAssigned int64
+	)
 	for i := 0; i < workers; i++ {
 		wg.Add(1)
 		go func() {
@@ -300,13 +313,88 @@ func TestClipboardEdgeCasesAndConcurrency(t *testing.T) {
 			router.ServeHTTP(rec, req)
 			if rec.Code != http.StatusOK {
 				t.Errorf("concurrent push status = %d", rec.Code)
+				return
 			}
+			idx, err := strconv.ParseInt(rec.Header().Get(gcopy.HeaderIndex), 10, 64)
+			if err != nil || idx <= 0 {
+				t.Errorf("invalid concurrent X-Index %q: %v", rec.Header().Get(gcopy.HeaderIndex), err)
+				return
+			}
+			indicesMu.Lock()
+			seenIndices[idx] = struct{}{}
+			if idx > maxAssigned {
+				maxAssigned = idx
+			}
+			indicesMu.Unlock()
 		}()
 	}
 	wg.Wait()
 
-	if latest := s.wall.Get("G8K2P9X4"); latest == nil || latest.Index != 1+workers {
-		t.Fatalf("expected final Index=%d after concurrent uploads, got %+v", 1+workers, latest)
+	if len(seenIndices) != workers {
+		t.Fatalf("expected %d unique X-Index values across concurrent uploads, got %d", workers, len(seenIndices))
+	}
+	if latest := s.wall.Get("G8K2P9X4"); latest == nil || latest.Index != maxAssigned {
+		t.Fatalf("expected final Index=%d after concurrent uploads, got %+v", maxAssigned, latest)
+	}
+}
+
+func TestClipboardIndexNeverCollidesAcrossServerRestartOrExpiry(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	logger := newSilentLogger()
+
+	newRouter := func() *gin.Engine {
+		srv := &Server{
+			wall:         NewWall(logger, 0),
+			notifier:     NewNotifier(),
+			config:       &config.Config{MaxContentLength: 1},
+			log:          logger,
+			sessionStore: sessions.NewCookieStore([]byte("test-secret-key-16")),
+		}
+		r := gin.New()
+		v1 := r.Group("/api/v1")
+		v1.Use(srv.verifyAuthMiddleware)
+		v1.GET("/clipboard", srv.getClipboardHandler)
+		v1.POST("/clipboard", srv.updateClipboardHandler)
+		return r
+	}
+
+	// 1. Before restart: Device A uploads and Device B syncs, caching oldIndex in localStorage.
+	routerBeforeRestart := newRouter()
+	recPush1 := httptest.NewRecorder()
+	reqPush1 := httptest.NewRequest(http.MethodPost, "/api/v1/clipboard", strings.NewReader("before-restart"))
+	reqPush1.Header.Set("Authorization", "Bearer G8K2P9X4")
+	routerBeforeRestart.ServeHTTP(recPush1, reqPush1)
+	oldIndex := recPush1.Header().Get(gcopy.HeaderIndex)
+
+	time.Sleep(2 * time.Millisecond)
+
+	// 2. Server restarts (fresh in-memory Wall): Device A uploads a new screenshot.
+	routerAfterRestart := newRouter()
+	recPush2 := httptest.NewRecorder()
+	reqPush2 := httptest.NewRequest(http.MethodPost, "/api/v1/clipboard", strings.NewReader("feishu-screenshot-after-restart"))
+	reqPush2.Header.Set("Authorization", "Bearer G8K2P9X4")
+	routerAfterRestart.ServeHTTP(recPush2, reqPush2)
+	newIndex := recPush2.Header().Get(gcopy.HeaderIndex)
+
+	if newIndex == oldIndex {
+		t.Fatalf("post-restart X-Index %q collided with pre-restart X-Index %q", newIndex, oldIndex)
+	}
+
+	// 3. Device B sends its cached pre-restart X-Index and MUST receive the new payload (never falsely "up to date").
+	recPull := httptest.NewRecorder()
+	reqPull := httptest.NewRequest(http.MethodGet, "/api/v1/clipboard", nil)
+	reqPull.Header.Set("Authorization", "Bearer G8K2P9X4")
+	reqPull.Header.Set(gcopy.HeaderIndex, oldIndex)
+	routerAfterRestart.ServeHTTP(recPull, reqPull)
+	if recPull.Body.String() != "feishu-screenshot-after-restart" {
+		t.Fatalf("expected post-restart payload to be delivered, got %q", recPull.Body.String())
+	}
+
+	// 4. Even if the system clock steps backward within a session, nextClipboardIndex stays strictly greater.
+	frozen := time.UnixMilli(1764330000000)
+	prev := &gcopy.Clipboard{Index: 1764330000050}
+	if got := nextClipboardIndex(prev, frozen); got != 1764330000051 {
+		t.Fatalf("nextClipboardIndex = %d, want 1764330000051", got)
 	}
 }
 

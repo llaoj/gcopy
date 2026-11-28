@@ -506,6 +506,8 @@ export default function SyncClipboard() {
         }
       }
 
+      setPendingPrompt(null);
+      setSyncDirection(null);
       addLog({ message: t("logs.emptyClipboard") });
     };
 

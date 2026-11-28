@@ -100,7 +100,7 @@
       "recommendedBrowsers": "在 {os} 上, 推荐使用 {browsers} 浏览器.",
       "readQuickInputSuccess": "已读取快捷输入内容.",
       "pinLimit": "最多可以 Pin 10 条记录.",
-      "specialClipboardPleasePaste": "检测到特殊剪切板内容 (如微信图片), 请按 Ctrl+V (Mac: Cmd+V) 粘贴."
+      "specialClipboardPleasePaste": "未读到常规剪切板内容. 若刚复制了微信等特殊图片请按 Ctrl+V (Mac: Cmd+V) 粘贴; 若剪切板为空无需操作, 点击左侧按钮取消即可."
     }
   }
 }

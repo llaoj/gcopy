@@ -50,12 +50,15 @@ describe("clipboard-cursor", () => {
     assert.deepEqual(loadClipboardCursor("G8K2P9X4"), { index: 0, blobId: "" });
   });
 
-  it("saves and loads cursor isolated per userId", () => {
-    saveClipboardCursor("USER0001", { index: 5, blobId: "8f3c1a9b20e47d12" });
+  it("saves and loads cursor isolated per userId including Unix-ms index", () => {
+    saveClipboardCursor("USER0001", {
+      index: 1764334000123,
+      blobId: "8f3c1a9b20e47d12",
+    });
     saveClipboardCursor("USER0002", { index: 2, blobId: "0011223344556677" });
 
     assert.deepEqual(loadClipboardCursor("USER0001"), {
-      index: 5,
+      index: 1764334000123,
       blobId: "8f3c1a9b20e47d12",
     });
     assert.deepEqual(loadClipboardCursor("USER0002"), {

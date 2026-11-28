@@ -3,8 +3,8 @@ package gcopy
 import "time"
 
 type Clipboard struct {
-	// The index of the clipboard
-	Index int
+	// Monotonic version of the clipboard (Unix milliseconds; 0 means empty)
+	Index int64
 	// The type of the clipboard, text screenshot & file
 	Type string
 	// The copied file name, required when the type is file

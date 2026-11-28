@@ -120,7 +120,7 @@ func TestClipboardEventsSSEStream(t *testing.T) {
 		t.Fatalf("initial SSE index = %d, want 0", initial.Index)
 	}
 
-	// 2. Uploading a clipboard should push Index = 1 immediately over the stream.
+	// 2. Uploading a clipboard should push a positive millisecond Index immediately over the stream.
 	wPush := httptest.NewRecorder()
 	reqPush := httptest.NewRequest(http.MethodPost, "/api/v1/clipboard", strings.NewReader("instant push"))
 	reqPush.Header.Set("Authorization", "Bearer G8K2P9X4")
@@ -131,7 +131,7 @@ func TestClipboardEventsSSEStream(t *testing.T) {
 	}
 
 	updated := readEvent()
-	if updated.Index != 1 || updated.Type != "text" || updated.ClientName != "curl" {
+	if updated.Index <= 0 || updated.Type != "text" || updated.ClientName != "curl" {
 		t.Fatalf("unexpected SSE update: %+v", updated)
 	}
 

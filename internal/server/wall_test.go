@@ -22,7 +22,7 @@ func TestWallLRUEvictionAndPromotion(t *testing.T) {
 	// Cap at 250 bytes; each clipboard below has 100 bytes of data.
 	wall := NewWall(newSilentLogger(), 250)
 
-	newClipboard := func(index int, size int) *gcopy.Clipboard {
+	newClipboard := func(index int64, size int) *gcopy.Clipboard {
 		return &gcopy.Clipboard{
 			Index:     index,
 			Data:      bytes.Repeat([]byte("a"), size),
@@ -131,7 +131,7 @@ func TestWallConcurrentAccess(t *testing.T) {
 			for j := 0; j < 50; j++ {
 				key := fmt.Sprintf("user-%d", (id+j)%12)
 				w.Set(key, &gcopy.Clipboard{
-					Index:     j + 1,
+					Index:     int64(j + 1),
 					Data:      bytes.Repeat([]byte("x"), 128),
 					CreatedAt: time.Now(),
 				})

@@ -126,9 +126,9 @@ func (s *Server) getClipboardHandler(c *gin.Context) {
 		c.Status(http.StatusOK)
 		return
 	}
-	index, _ := strconv.Atoi(c.Request.Header.Get(gcopy.HeaderIndex))
+	index, _ := strconv.ParseInt(c.Request.Header.Get(gcopy.HeaderIndex), 10, 64)
 	if index == clipboard.Index {
-		c.Header(gcopy.HeaderIndex, strconv.Itoa(clipboard.Index))
+		c.Header(gcopy.HeaderIndex, strconv.FormatInt(clipboard.Index, 10))
 		c.Status(http.StatusOK)
 		return
 	}
@@ -136,7 +136,7 @@ func (s *Server) getClipboardHandler(c *gin.Context) {
 	c.Status(http.StatusOK)
 	c.Header("Content-Type", clipboard.MIMEType)
 	c.Header("Content-Length", strconv.Itoa(len(clipboard.Data)))
-	c.Header(gcopy.HeaderIndex, strconv.Itoa(clipboard.Index))
+	c.Header(gcopy.HeaderIndex, strconv.FormatInt(clipboard.Index, 10))
 	c.Header(gcopy.HeaderType, clipboard.Type)
 	c.Header(gcopy.HeaderFileName, clipboard.FileName)
 	c.Header(gcopy.HeaderClientName, clipboard.ClientName)
@@ -300,18 +300,16 @@ func (s *Server) updateClipboardHandler(c *gin.Context) {
 	clientName := parseClientName(c.Request.Header.Get("User-Agent"))
 
 	// Serialize the read-modify-write of the clipboard index so concurrent
-	// uploads don't collide on the same index.
+	// uploads within the same millisecond still advance strictly monotonically.
+	now := time.Now()
 	s.clipboardMu.Lock()
-	index := 0
-	if prev := s.wall.Get(userID); prev != nil {
-		index = prev.Index
-	}
+	index := nextClipboardIndex(s.wall.Get(userID), now)
 	clipboard := &gcopy.Clipboard{
-		Index:      index + 1,
+		Index:      index,
 		Type:       clipboardType,
 		FileName:   fileName,
 		Data:       data,
-		CreatedAt:  time.Now(),
+		CreatedAt:  now,
 		ClientName: clientName,
 		MIMEType:   mimeType,
 	}
@@ -331,8 +329,16 @@ func (s *Server) updateClipboardHandler(c *gin.Context) {
 		"index": clipboard.Index,
 	})
 
-	c.Header(gcopy.HeaderIndex, strconv.Itoa(clipboard.Index))
+	c.Header(gcopy.HeaderIndex, strconv.FormatInt(clipboard.Index, 10))
 	c.JSON(http.StatusOK, gin.H{"message": "Success"})
+}
+
+func nextClipboardIndex(previous *gcopy.Clipboard, now time.Time) int64 {
+	next := now.UnixMilli()
+	if previous != nil && next <= previous.Index {
+		next = previous.Index + 1
+	}
+	return next
 }
 
 func parseClientName(rawUA string) string {
