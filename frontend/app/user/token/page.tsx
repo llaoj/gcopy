@@ -132,21 +132,25 @@ function TokenLoginForm() {
     setSubmitting(true);
     setErrorMessage("");
 
-    const response = await fetch("/api/v1/user/token/generate", {
-      headers: {
-        accept: "application/json",
-        "content-type": "application/json",
-      },
-      method: "POST",
-    });
+    try {
+      const response = await fetch("/api/v1/user/token/generate", {
+        headers: {
+          accept: "application/json",
+          "content-type": "application/json",
+        },
+        method: "POST",
+      });
 
-    if (response.status == 200) {
-      const data = await response.json();
-      setGeneratedToken(data.userId);
-      setInputPassphrase("");
-      setRevealingPassphrase(false);
-      setSubmitting(false);
-      return;
+      if (response.status == 200) {
+        const data = await response.json();
+        setGeneratedToken(data.userId);
+        setInputPassphrase("");
+        setRevealingPassphrase(false);
+        setSubmitting(false);
+        return;
+      }
+    } catch {
+      // Fall through to error message below
     }
 
     setErrorMessage(t("generateFailed"));
@@ -170,25 +174,29 @@ function TokenLoginForm() {
       return;
     }
 
-    const response = await fetch("/api/v1/user/token/verify", {
-      headers: {
-        accept: "application/json",
-        "content-type": "application/json",
-      },
-      method: "POST",
-      body: JSON.stringify({ token: inputToken }),
-    });
-
-    if (response.status == 200) {
-      saveEncryptionPassphrase(inputToken, inputPassphrase);
-      await login(inputToken);
-      router.push(`/`);
-      return;
-    }
-
     try {
-      const data = await response.json();
-      setErrorMessage(data.message || t("verifyFailed"));
+      const response = await fetch("/api/v1/user/token/verify", {
+        headers: {
+          accept: "application/json",
+          "content-type": "application/json",
+        },
+        method: "POST",
+        body: JSON.stringify({ token: inputToken }),
+      });
+
+      if (response.status == 200) {
+        saveEncryptionPassphrase(inputToken, inputPassphrase);
+        await login(inputToken);
+        router.push(`/`);
+        return;
+      }
+
+      try {
+        const data = await response.json();
+        setErrorMessage(data.message || t("verifyFailed"));
+      } catch {
+        setErrorMessage(t("verifyFailed"));
+      }
     } catch {
       setErrorMessage(t("verifyFailed"));
     }

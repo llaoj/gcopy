@@ -1,5 +1,5 @@
 # Stage 1: Build Frontend
-FROM node:18-alpine AS frontend-builder
+FROM node:20-alpine AS frontend-builder
 
 WORKDIR /frontend
 
@@ -25,7 +25,7 @@ COPY --from=frontend-builder /frontend/out internal/static/dist
 
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build \
     -o /app/bin/gcopy \
-    -ldflags '-X github.com/llaoj/gcopy/internal/version.version=${VERSION}' \
+    -ldflags "-s -w -X github.com/llaoj/gcopy/internal/version.version=${VERSION}" \
     ./cmd
 
 # Stage 3: Final Image (Go binary only)
