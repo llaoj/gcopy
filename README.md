@@ -39,6 +39,7 @@ Working across a macOS laptop, a Windows PC, and a phone at the same time should
 
 - **📋 Text, Screenshots & Multi-File**: Sync plain text, direct OS screenshots (with automatic `Ctrl+V` fallback for non-standard clipboard images like WeChat), and drag-and-drop multiple files (automatically zipped in the browser).
 - **🌐 Zero Network Friction**: Pair any two devices with an **8-character token** (or scan the login QR code). Works seamlessly across isolated corporate subnets, VPNs, 4G/5G mobile data, and home labs.
+- **🔒 Optional Zero-Knowledge E2EE**: Enable client-side `AES-256-GCM` encryption (`PBKDF2-SHA256`) with one click — payloads and filenames are encrypted in your browser before upload, and QR login links sync the key via URL `#key` fragments without ever touching the server.
 - **🛡️ Ephemeral In-Memory Design**: No database, no disk storage. Clipboard payloads live strictly in Go server memory and expire automatically after 24 hours of inactivity. Local history is stored only in your own browser's IndexedDB.
 - **⚡ Single-Binary Deployment**: Static Next.js frontend embedded into one Go binary via `go:embed` — zero Nginx or Node.js runtime required.
 

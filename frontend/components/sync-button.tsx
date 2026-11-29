@@ -44,7 +44,10 @@ export default function SyncButton({
       return;
     }
 
-    function keyDownHandler(e: globalThis.KeyboardEvent) {
+    function handleKeyDown(e: globalThis.KeyboardEvent) {
+      if (e.defaultPrevented) {
+        return;
+      }
       if (prompt && e.key === "Escape") {
         e.preventDefault();
         onCancelPrompt?.();
@@ -65,8 +68,8 @@ export default function SyncButton({
         buttonRef.current?.click();
       }
     }
-    document.addEventListener("keydown", keyDownHandler);
-    return () => document.removeEventListener("keydown", keyDownHandler);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isDesktop, isMacOs, prompt, onCancelPrompt]);
 
   return (

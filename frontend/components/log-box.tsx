@@ -68,10 +68,10 @@ export default function LogBox({
         level = "text-warning font-medium";
         break;
       case LogLevel.Success:
-        level = "text-green-600";
+        level = "text-success";
         break;
       case LogLevel.Error:
-        level = "text-rose-600 font-medium";
+        level = "text-error font-medium";
         break;
       default:
         level = "text-white";

@@ -1,11 +1,93 @@
 "use client";
 
 import { Suspense, FormEvent, useEffect, useState } from "react";
+import {
+  ArrowLeftIcon,
+  ArrowPathIcon,
+  CheckIcon,
+  DocumentDuplicateIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  XMarkIcon,
+} from "@heroicons/react/24/outline";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import Logo from "@/components/logo";
 import useAuth from "@/lib/auth";
 import { isValidTokenFormat } from "@/lib/auth-token";
+import {
+  generateEncryptionPassphrase,
+  loadEncryptionPassphrase,
+  parseKeyFromUrlHash,
+  saveEncryptionPassphrase,
+} from "@/lib/encryption-passphrase";
+
+function PassphraseField({
+  value,
+  revealing,
+  onChange,
+  onToggleReveal,
+  onRegenerate,
+}: {
+  value: string;
+  revealing: boolean;
+  onChange: (next: string) => void;
+  onToggleReveal: () => void;
+  onRegenerate: () => void;
+}) {
+  const t = useTranslations("TokenLogin");
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-sm opacity-70">{t("passphraseLabel")}</p>
+      <div className="join w-full">
+        <div className="relative flex-1 min-w-0 join-item">
+          <input
+            type={revealing ? "text" : "password"}
+            className="input input-bordered w-full rounded-r-none pr-9 text-base md:text-sm font-mono placeholder:font-sans placeholder:text-sm focus:z-10 focus:outline-offset-0"
+            placeholder={t("passphrasePlaceholder")}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+          />
+          {value && (
+            <button
+              type="button"
+              title={t("clearPassphrase")}
+              aria-label={t("clearPassphrase")}
+              className="btn btn-ghost btn-circle btn-xs absolute right-2 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100"
+              onClick={() => onChange("")}
+            >
+              <XMarkIcon className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+        <button
+          type="button"
+          className="btn join-item w-12 px-0 border border-base-content/20 bg-base-100 hover:bg-base-200 hover:border-base-content/30"
+          title={revealing ? t("hidePassphrase") : t("showPassphrase")}
+          aria-label={revealing ? t("hidePassphrase") : t("showPassphrase")}
+          onClick={onToggleReveal}
+        >
+          {revealing ? (
+            <EyeSlashIcon className="h-4 w-4" />
+          ) : (
+            <EyeIcon className="h-4 w-4" />
+          )}
+        </button>
+        <button
+          type="button"
+          className="btn join-item w-12 px-0 border border-base-content/20 bg-base-100 hover:bg-base-200 hover:border-base-content/30"
+          title={t("regeneratePassphrase")}
+          aria-label={t("regeneratePassphrase")}
+          onClick={onRegenerate}
+        >
+          <ArrowPathIcon className="h-4 w-4" />
+        </button>
+      </div>
+      <p className="text-xs opacity-60">{t("passphraseHint")}</p>
+    </div>
+  );
+}
 
 function TokenLoginForm() {
   const searchParams = useSearchParams();
@@ -14,18 +96,37 @@ function TokenLoginForm() {
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [generatedToken, setGeneratedToken] = useState<string>("");
   const [inputToken, setInputToken] = useState<string>(tokenParam || "");
+  const [inputPassphrase, setInputPassphrase] = useState<string>("");
+  const [revealingPassphrase, setRevealingPassphrase] =
+    useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
-  const t = useTranslations("TokenLogin");
   const [errorMessage, setErrorMessage] = useState("");
+  const t = useTranslations("TokenLogin");
   const router = useRouter();
   const { login } = useAuth();
 
   useEffect(() => {
+    const hashKey =
+      typeof window !== "undefined"
+        ? parseKeyFromUrlHash(window.location.hash)
+        : "";
+
+    if (hashKey) {
+      setInputPassphrase(hashKey);
+    } else if (tokenParam) {
+      setInputPassphrase(loadEncryptionPassphrase(tokenParam));
+    }
+
     if (tokenParam) {
       setShowVerifyForm(true);
       setInputToken(tokenParam);
     }
   }, [tokenParam]);
+
+  const handleRegeneratePassphrase = () => {
+    setInputPassphrase(generateEncryptionPassphrase());
+    setRevealingPassphrase(true);
+  };
 
   const handleGenerateToken = async () => {
     setSubmitting(true);
@@ -41,8 +142,9 @@ function TokenLoginForm() {
 
     if (response.status == 200) {
       const data = await response.json();
-      await login(data.userId);
       setGeneratedToken(data.userId);
+      setInputPassphrase("");
+      setRevealingPassphrase(false);
       setSubmitting(false);
       return;
     }
@@ -51,12 +153,17 @@ function TokenLoginForm() {
     setSubmitting(false);
   };
 
+  const handleStartUsingGenerated = async () => {
+    saveEncryptionPassphrase(generatedToken, inputPassphrase);
+    await login(generatedToken);
+    router.push(`/`);
+  };
+
   const handleVerifyToken = async (event: FormEvent) => {
     event.preventDefault();
     setSubmitting(true);
     setErrorMessage("");
 
-    // 前端校验：8 位字母数字（A-Z, a-z, 0-9）
     if (!isValidTokenFormat(inputToken)) {
       setErrorMessage(t("invalidToken"));
       setSubmitting(false);
@@ -73,12 +180,12 @@ function TokenLoginForm() {
     });
 
     if (response.status == 200) {
+      saveEncryptionPassphrase(inputToken, inputPassphrase);
       await login(inputToken);
       router.push(`/`);
       return;
     }
 
-    // 处理后端返回的错误
     try {
       const data = await response.json();
       setErrorMessage(data.message || t("verifyFailed"));
@@ -88,71 +195,72 @@ function TokenLoginForm() {
     setSubmitting(false);
   };
 
+  const handleBack = () => {
+    if (tokenParam) {
+      router.push(`/`);
+      return;
+    }
+    if (showVerifyForm) {
+      setShowVerifyForm(false);
+      setInputPassphrase("");
+      setRevealingPassphrase(false);
+      setErrorMessage("");
+    } else if (generatedToken) {
+      setGeneratedToken("");
+      setInputPassphrase("");
+      setRevealingPassphrase(false);
+      setCopied(false);
+    } else {
+      router.push(`/`);
+    }
+  };
+
   return (
-    <div className="card w-full md:w-[32rem] bg-base-100 shadow-xl">
+    <div className="card w-full md:w-[32rem] bg-base-100 shadow-xl border border-base-300">
       <div className="card-body gap-4">
         <Logo />
-        <div className="flex items-center">
-          <button
-            className="btn btn-ghost btn-circle btn-xs"
-            onClick={() => {
-              if (showVerifyForm) {
-                // 如果在填写令牌页面，返回到生成令牌页面
-                setShowVerifyForm(false);
-                setErrorMessage("");
-              } else if (generatedToken) {
-                // 如果已生成令牌，返回到生成页面
-                setGeneratedToken("");
-                setCopied(false);
-              } else {
-                // 否则返回首页
-                router.push(`/`);
-              }
-            }}
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              strokeWidth={1.5}
-              stroke="currentColor"
-              className="w-4 h-4"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"
-              />
-            </svg>
-          </button>
-          <span className="ml-1">{t("back")}</span>
-        </div>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm gap-1.5 px-2 -ml-2 self-start"
+          onClick={handleBack}
+        >
+          <ArrowLeftIcon className="h-4 w-4" />
+          <span>{t("back")}</span>
+        </button>
 
         <div className="flex flex-col gap-0">
           <h2 className="card-title">{t("title")}</h2>
         </div>
 
-        {/* Verify token form */}
+        {/* Verify / configure token form */}
         {showVerifyForm ? (
           <form onSubmit={handleVerifyToken} className="flex flex-col gap-4">
-            <p>{t("verifySubTitle")}</p>
-
-            <div>
+            <div className="flex flex-col gap-1.5">
+              <p className="text-sm opacity-70">{t("verifySubTitle")}</p>
               <input
                 name="token"
                 type="text"
                 placeholder={t("placeholder")}
-                className="input input-bordered w-full text-center text-xl font-mono"
+                className="input input-bordered input-lg w-full text-center text-2xl font-mono font-semibold tracking-wider"
                 maxLength={8}
                 value={inputToken}
                 onChange={(e) => setInputToken(e.target.value)}
-                autoFocus
+                autoFocus={!tokenParam}
               />
+              <p className="text-xs opacity-60">{t("caseSensitive")}</p>
             </div>
 
-            <p className="text-sm">{t("caseSensitive")}</p>
+            <PassphraseField
+              value={inputPassphrase}
+              revealing={revealingPassphrase}
+              onChange={setInputPassphrase}
+              onToggleReveal={() => setRevealingPassphrase((prev) => !prev)}
+              onRegenerate={handleRegeneratePassphrase}
+            />
 
-            {errorMessage && <p className="text-error">{errorMessage}</p>}
+            {errorMessage && (
+              <p className="text-sm text-error">{errorMessage}</p>
+            )}
 
             <div className="card-actions justify-end">
               <button
@@ -160,7 +268,7 @@ function TokenLoginForm() {
                 className="btn btn-primary"
                 disabled={submitting}
               >
-                {t("verifyButton")}
+                {t("startUsing")}
               </button>
             </div>
           </form>
@@ -169,9 +277,9 @@ function TokenLoginForm() {
           <div className="flex flex-col gap-4">
             {!generatedToken ? (
               <>
-                <p>{t("generateSubTitle")}</p>
+                <p className="text-sm opacity-70">{t("generateSubTitle")}</p>
 
-                <div className="flex gap-2">
+                <div className="flex gap-3">
                   <button
                     type="button"
                     className="btn btn-primary btn-lg flex-1"
@@ -192,22 +300,25 @@ function TokenLoginForm() {
                   </button>
                 </div>
 
-                {errorMessage && <p className="text-error">{errorMessage}</p>}
+                {errorMessage && (
+                  <p className="text-sm text-error">{errorMessage}</p>
+                )}
               </>
             ) : (
-              /* Show generated token */
+              /* Show generated token + optional passphrase */
               <>
-                <div className="flex flex-col gap-2">
-                  <p>{t("yourToken")}</p>
+                <div className="flex flex-col gap-1.5">
+                  <p className="text-sm opacity-70">{t("yourToken")}</p>
                   <div className="join w-full">
                     <input
                       type="text"
                       readOnly
                       value={generatedToken}
-                      className="input input-bordered input-lg join-item flex-1 text-center text-2xl font-mono font-bold focus:outline-none"
+                      className="input input-bordered input-lg join-item flex-1 min-w-0 text-center text-2xl font-mono font-semibold tracking-wider focus:z-10 focus:outline-offset-0"
                     />
                     <button
-                      className="btn btn-outline btn-lg join-item border-base-content/20"
+                      type="button"
+                      className="btn btn-lg join-item w-16 px-0 border border-base-content/20 bg-base-100 hover:bg-base-200 hover:border-base-content/30"
                       onClick={() => {
                         navigator.clipboard.writeText(generatedToken);
                         setCopied(true);
@@ -215,45 +326,28 @@ function TokenLoginForm() {
                       }}
                     >
                       {copied ? (
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="h-6 w-6"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M5 13l4 4L19 7"
-                          />
-                        </svg>
+                        <CheckIcon className="h-6 w-6 text-success" />
                       ) : (
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="h-6 w-6"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
-                          />
-                        </svg>
+                        <DocumentDuplicateIcon className="h-6 w-6" />
                       )}
                     </button>
                   </div>
-                  <p className="text-sm">{t("caseSensitive")}</p>
+                  <p className="text-xs opacity-60">{t("caseSensitive")}</p>
                 </div>
+
+                <PassphraseField
+                  value={inputPassphrase}
+                  revealing={revealingPassphrase}
+                  onChange={setInputPassphrase}
+                  onToggleReveal={() => setRevealingPassphrase((prev) => !prev)}
+                  onRegenerate={handleRegeneratePassphrase}
+                />
 
                 <div className="card-actions justify-end">
                   <button
+                    type="button"
                     className="btn btn-primary"
-                    onClick={() => router.push(`/`)}
+                    onClick={handleStartUsingGenerated}
                   >
                     {t("startUsing")}
                   </button>

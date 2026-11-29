@@ -40,7 +40,7 @@ export default function Navbar() {
           </div>
           <ul
             tabIndex={0}
-            className="menu menu-sm dropdown-content mt-3 z-[1] p-2 shadow bg-base-100 rounded-box w-52"
+            className="dropdown-content menu menu-sm mt-3 z-20 p-2 shadow-lg border border-base-300 bg-base-100 rounded-box w-52"
           >
             <li>
               <Link
@@ -75,14 +75,15 @@ export default function Navbar() {
         </div>
       </div>
       <div className="navbar-center">
-        <a className="btn btn-ghost text-xl" href="/">
+        <Link className="btn btn-ghost text-xl" href="/">
           GCopy
-        </a>
+        </Link>
       </div>
-      <div className="navbar-end">
+      <div className="navbar-end gap-1">
         <a
           className="btn btn-ghost btn-circle"
           target="_blank"
+          rel="noopener noreferrer"
           href="https://github.com/llaoj/gcopy"
         >
           <svg
@@ -99,7 +100,10 @@ export default function Navbar() {
         {loggedIn ? (
           <Avatar />
         ) : systemInfo ? (
-          <Link className="btn" href={getLoginPath()}>
+          <Link
+            className="btn btn-primary btn-sm h-10 px-4"
+            href={getLoginPath()}
+          >
             {t("signIn")}
           </Link>
         ) : null}

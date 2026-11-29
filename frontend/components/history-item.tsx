@@ -232,49 +232,37 @@ const HistoryItem = memo(function HistoryItem({
           </div>
           <ul
             tabIndex={0}
-            className="dropdown-content menu bg-base-100 rounded-box z-[1] w-32 p-2 shadow-lg border border-base-300"
+            className="dropdown-content menu menu-sm bg-base-100 rounded-box z-20 w-32 p-2 shadow-lg border border-base-300"
             ref={menuRef}
           >
             <li>
-              <a className="hover:bg-base-300 opacity-70" onClick={handleUse}>
+              <button type="button" onClick={handleUse}>
                 {t("history.use")}
-              </a>
+              </button>
             </li>
             <li>
-              <a
-                className={`hover:bg-base-300 ${
-                  sharing ? "pointer-events-none opacity-40" : "opacity-70"
-                }`}
-                onClick={sharing ? undefined : handleShare}
-                aria-disabled={sharing}
-              >
+              <button type="button" disabled={sharing} onClick={handleShare}>
                 {t("history.share")}
-              </a>
+              </button>
             </li>
             {item.pin == "true" && (
               <li>
-                <a
-                  className="hover:bg-base-300 opacity-70"
-                  onClick={handleUnpin}
-                >
-                  Unpin
-                </a>
+                <button type="button" onClick={handleUnpin}>
+                  {t("history.unpin")}
+                </button>
               </li>
             )}
             {item.pin == "false" && (
               <li>
-                <a className="hover:bg-base-300 opacity-70" onClick={handlePin}>
-                  Pin
-                </a>
+                <button type="button" onClick={handlePin}>
+                  {t("history.pin")}
+                </button>
               </li>
             )}
             <li>
-              <a
-                className="hover:bg-base-300 opacity-70"
-                onClick={handleDelete}
-              >
+              <button type="button" onClick={handleDelete}>
                 {t("history.delete")}
-              </a>
+              </button>
             </li>
           </ul>
         </div>

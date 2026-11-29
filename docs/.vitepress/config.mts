@@ -68,6 +68,7 @@ export default defineConfig({
             items: [
               { text: "Getting Started", link: "/guide/getting-started" },
               { text: "CLI, SSH & Shortcuts", link: "/guide/cli" },
+              { text: "Zero-Knowledge E2EE", link: "/guide/security" },
               { text: "FAQ & Compatibility", link: "/guide/faq" },
             ],
           },
@@ -112,6 +113,7 @@ export default defineConfig({
             items: [
               { text: "快速上手", link: "/zh-CN/guide/getting-started" },
               { text: "命令行与快捷指令", link: "/zh-CN/guide/cli" },
+              { text: "零知识端到端加密", link: "/zh-CN/guide/security" },
               { text: "常见问题与兼容性", link: "/zh-CN/guide/faq" },
             ],
           },

@@ -13,9 +13,9 @@ export default function QuickInput({
 
   return (
     <div className="pb-4 flex flex-col">
-      <div className="pb-2 text-sm opacity-70">
+      <div className="pb-2 text-sm">
         <span className="font-bold">{t("quickInput.title")}</span>
-        <span>{" " + t("quickInput.subTitle")}</span>
+        <span className="opacity-70">{" " + t("quickInput.subTitle")}</span>
         {isDesktop && (
           <span className="ml-3 inline-flex items-center gap-1 align-middle text-xs opacity-50">
             <span>{t("quickInput.newline")}</span>
@@ -41,7 +41,7 @@ export default function QuickInput({
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="textarea textarea-bordered block rounded-box leading-tight w-full h-40 resize-none p-2 text-base"
+        className="textarea textarea-bordered block rounded-box leading-relaxed w-full h-28 md:h-40 resize-none p-3 text-base hover:border-base-content/40 transition-colors"
       ></textarea>
     </div>
   );

@@ -20,16 +20,17 @@ export default function SyncFile({
 
   return (
     <div className="pb-4 flex flex-col">
-      <div className="pb-2 text-sm opacity-70">
+      <div className="pb-2 text-sm">
         <span className="font-bold">{t("syncFile.title")}</span>
-        <span>{" " + t("syncFile.subTitle")}</span>
+        <span className="opacity-70">{" " + t("syncFile.subTitle")}</span>
       </div>
       <div
         className={clsx(
-          "preview flex-1 min-h-24 md:min-h-40 border rounded-box flex flex-col items-center justify-center gap-y-1 px-4",
+          "preview flex-1 min-h-28 md:min-h-40 border rounded-box flex flex-col items-center justify-center gap-y-1 px-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-base-content/20",
           uploading ? "cursor-progress" : "cursor-pointer",
-          { "border-primary text-primary": dragging },
-          { "border-base-300": !dragging },
+          dragging
+            ? "border-primary text-primary"
+            : "border-base-content/20 hover:border-base-content/40",
         )}
         aria-busy={uploading}
         onDragOver={(ev: DragEvent<HTMLElement>) => {
@@ -56,7 +57,8 @@ export default function SyncFile({
         }}
         role="button"
         tabIndex={0}
-        onClick={() => {
+        onClick={(ev) => {
+          ev.currentTarget.blur();
           if (!uploading) {
             fileInputRef.current?.click();
           }
@@ -64,6 +66,7 @@ export default function SyncFile({
         onKeyDown={(ev) => {
           if (!uploading && (ev.key === "Enter" || ev.key === " ")) {
             ev.preventDefault();
+            ev.stopPropagation();
             fileInputRef.current?.click();
           }
         }}

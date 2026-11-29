@@ -129,7 +129,7 @@ export default function History({
       <div className="pb-2 text-sm opacity-70">{t("subTitle")}</div>
       <div
         ref={listRef}
-        className="history-list relative bg-base-100 rounded-box mb-2 border border-base-300 divide-y divide-base-300"
+        className="history-list relative bg-base-100 rounded-box mb-2 border border-base-content/20 divide-y divide-base-content/10"
       >
         {pinnedItems.length === 0 && recentItems.length === 0 && (
           <div className="px-2 py-2 text-sm opacity-50 text-center">

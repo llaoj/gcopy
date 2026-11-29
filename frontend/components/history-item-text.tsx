@@ -1,22 +1,14 @@
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { HistoryItemEntity } from "@/models/history";
 import { isValidURL } from "@/lib/clipboard";
 
 export default function HistoryItemText({ item }: { item: HistoryItemEntity }) {
-  const [text, setText] = useState<string>("");
-
-  useEffect(() => {
-    const parseText = async () => {
-      if (item.type == "text" && item.dataArrayBuffer) {
-        setText(
-          await new Blob([item.dataArrayBuffer], {
-            type: item.dataType,
-          }).text(),
-        );
-      }
-    };
-    parseText();
-  }, [item]);
+  const text = useMemo(() => {
+    if (item.type !== "text" || !item.dataArrayBuffer) {
+      return "";
+    }
+    return new TextDecoder().decode(item.dataArrayBuffer);
+  }, [item.type, item.dataArrayBuffer]);
 
   if (!text) return null;
 

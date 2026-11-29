@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LockClosedIcon } from "@heroicons/react/16/solid";
 import { QRCodeSVG } from "qrcode.react";
 import useAuth from "@/lib/auth";
+import useEncryptionPassphrase from "@/hooks/useEncryptionPassphrase";
+import { buildKeyUrlHash } from "@/lib/encryption-passphrase";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { getLoginPath, redirectToLogin } from "@/lib/navigation";
@@ -12,6 +15,8 @@ export default function Avatar() {
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
   const { isLoading, userId, logout } = useAuth();
+  const encryptionPassphrase = useEncryptionPassphrase(userId);
+  const encryptionEnabled = encryptionPassphrase.length > 0;
 
   const showCopied = useCallback((target: "link" | "token") => {
     setCopied(target);
@@ -33,11 +38,9 @@ export default function Avatar() {
     return null;
   }
 
-  // Use userId for display
   const displayText = userId || "";
   const initials = displayText.substring(0, 2).toUpperCase();
 
-  // 生成二维码 URL
   const getQRCodeUrl = () => {
     if (!userId) {
       return "";
@@ -45,10 +48,18 @@ export default function Avatar() {
 
     const baseUrl = window.location.origin;
     const encodedUserId = encodeURIComponent(userId);
-    return `${baseUrl}${getLoginPath()}?token=${encodedUserId}`;
+    const keyHash = buildKeyUrlHash(encryptionPassphrase);
+    return `${baseUrl}${getLoginPath()}?token=${encodedUserId}${keyHash}`;
   };
 
   const qrCodeUrl = getQRCodeUrl();
+
+  const handleConfigureEncryption = () => {
+    if (!userId) {
+      return;
+    }
+    router.push(`${getLoginPath()}?token=${encodeURIComponent(userId)}`);
+  };
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -81,15 +92,24 @@ export default function Avatar() {
       <div
         tabIndex={0}
         role="button"
-        className="btn btn-ghost btn-circle avatar placeholder"
+        className="btn btn-ghost btn-circle avatar placeholder relative"
       >
         <div className="w-8 rounded-full bg-neutral text-neutral-content">
           <span className="text-xs">{initials}</span>
         </div>
+        {encryptionEnabled && (
+          <span
+            title={t("encryptionEnabledBadge")}
+            aria-label={t("encryptionEnabledBadge")}
+            className="absolute bottom-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-success text-white ring-2 ring-base-100"
+          >
+            <LockClosedIcon className="h-2.5 w-2.5 -translate-y-[0.5px]" />
+          </span>
+        )}
       </div>
       <ul
         tabIndex={0}
-        className="mt-3 z-[1] p-2 shadow menu menu-sm dropdown-content bg-base-100 rounded-box min-w-36 max-w-52"
+        className="mt-3 z-20 p-2 shadow-lg border border-base-300 menu menu-sm dropdown-content bg-base-100 rounded-box min-w-48 max-w-60"
       >
         {qrCodeUrl && (
           <>
@@ -112,31 +132,48 @@ export default function Avatar() {
                 }}
               >
                 <span className="min-w-0 flex-1 truncate">{t("copyLink")}</span>
-                <span className="w-16 shrink-0 text-right text-success">
+                <span className="w-14 shrink-0 text-right text-success">
                   {copied === "link" ? t("copied") : ""}
                 </span>
               </button>
             </li>
-            <li></li>
+            <div className="my-1 border-t border-base-300" role="separator" />
           </>
         )}
         <li>
           <button
             type="button"
-            className="flex w-full items-center gap-2 text-left"
+            className="flex w-full items-center gap-2 text-left font-mono"
             onClick={(e) => {
               e.stopPropagation();
               handleCopyToken();
             }}
           >
             <span className="min-w-0 flex-1 truncate">{displayText}</span>
-            <span className="w-16 shrink-0 text-right text-success">
+            <span className="w-14 shrink-0 text-right font-sans text-success">
               {copied === "token" ? t("copied") : ""}
             </span>
           </button>
         </li>
         <li>
-          <button disabled={loggingOut} onClick={handleLogout}>
+          <button
+            type="button"
+            className="flex w-full items-center justify-between gap-2 text-left"
+            onClick={handleConfigureEncryption}
+          >
+            <span className="truncate">{t("encryption")}</span>
+            <span
+              className={`shrink-0 text-xs ${
+                encryptionEnabled ? "text-success font-medium" : "opacity-50"
+              }`}
+            >
+              {encryptionEnabled ? t("encryptionOn") : t("encryptionOff")}
+            </span>
+          </button>
+        </li>
+        <div className="my-1 border-t border-base-300" role="separator" />
+        <li>
+          <button type="button" disabled={loggingOut} onClick={handleLogout}>
             {t("logout")}
           </button>
         </li>

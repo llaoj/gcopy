@@ -117,6 +117,9 @@ func TestClipboardEventsSSEStream(t *testing.T) {
 	if initial.Index != 0 {
 		t.Fatalf("initial SSE index = %d, want 0", initial.Index)
 	}
+	if cacheControl := pw.Header().Get("Cache-Control"); !strings.Contains(cacheControl, "no-transform") {
+		t.Fatalf("SSE Cache-Control = %q, must include no-transform to prevent proxy gzip buffering", cacheControl)
+	}
 
 	// 2. Uploading a clipboard should push a positive millisecond Index immediately over the stream.
 	wPush := httptest.NewRecorder()

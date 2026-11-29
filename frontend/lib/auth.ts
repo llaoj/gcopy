@@ -4,6 +4,7 @@ import {
   getAuthHeaders,
   saveAuthToken,
 } from "@/lib/auth-token";
+import { clearEncryptionPassphrase } from "@/lib/encryption-passphrase";
 
 interface User {
   userId?: string;
@@ -59,6 +60,7 @@ export default function useAuth() {
   };
 
   const logout = async () => {
+    clearEncryptionPassphrase(userId);
     clearAuthToken();
     await mutate(userApiRoute, defaultUser, { revalidate: false });
   };

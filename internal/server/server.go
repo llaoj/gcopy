@@ -192,7 +192,9 @@ func (s *Server) getClipboardEventsHandler(c *gin.Context) {
 	defer unsubscribe()
 
 	c.Header("Content-Type", "text/event-stream")
-	c.Header("Cache-Control", "no-store")
+	// Include no-transform so reverse proxies / dev compression middleware
+	// (e.g. Next.js, Cloudflare, Nginx) never gzip-buffer SSE frames.
+	c.Header("Cache-Control", "no-store, no-transform")
 	c.Header("Connection", "keep-alive")
 	// Disable proxy response buffering (e.g. Nginx) so events flush immediately.
 	c.Header("X-Accel-Buffering", "no")

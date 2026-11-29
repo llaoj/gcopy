@@ -23,6 +23,13 @@ import {
 } from "@/lib/clipboard";
 import { getAuthHeaders } from "@/lib/auth-token";
 import {
+  DecryptionError,
+  decryptClipboardBlob,
+  encryptClipboardBlob,
+  isEncryptedBlob,
+} from "@/lib/crypto";
+import { loadEncryptionPassphrase } from "@/lib/encryption-passphrase";
+import {
   loadClipboardCursor,
   saveClipboardCursor,
 } from "@/lib/clipboard-cursor";
@@ -176,19 +183,56 @@ export default function SyncClipboard() {
       type: ClipboardType,
       fileName: string,
       blobId: string,
-    ): Promise<{ index: number; blobId: string } | null> => {
+    ): Promise<{
+      index: number;
+      blobId: string;
+      encrypted: boolean;
+    } | null> => {
       addLog({ message: t("logs.uploading"), isProgress: true });
 
       setSyncDirection("out");
       try {
+        const passphrase = loadEncryptionPassphrase(userId);
+        const encrypted = passphrase.length > 0;
+        let wireBlob = blob;
+        let wireType: ClipboardType = type;
+        let wireFileName = type === "file" ? encodeURIComponent(fileName) : "";
+
+        if (encrypted) {
+          wireBlob = await encryptClipboardBlob(
+            blob,
+            { type, mimeType: blob.type, fileName },
+            passphrase,
+          );
+          wireType = "text";
+          wireFileName = "";
+
+          if (systemInfo) {
+            const validation = validateFileSize(
+              wireBlob,
+              systemInfo.maxContentLength,
+            );
+            if (!validation.valid) {
+              addLog({
+                message: t("logs.fileTooLarge", {
+                  size: (wireBlob.size / (1024 * 1024)).toFixed(2),
+                  limit: systemInfo.maxContentLength,
+                }),
+                level: LogLevel.Error,
+              });
+              return null;
+            }
+          }
+        }
+
         const response = await uploadBlobWithRetry({
           url: "/api/v1/clipboard",
-          blob,
+          blob: wireBlob,
           headers: {
             ...getAuthHeaders(),
-            "Content-Type": blob.type,
-            "X-Type": type,
-            "X-FileName": type === "file" ? encodeURIComponent(fileName) : "",
+            "Content-Type": wireBlob.type,
+            "X-Type": wireType,
+            "X-FileName": wireFileName,
           },
           onProgress: (progress) => {
             updateProgressLog(`${t("logs.uploading")} ${progress}%`);
@@ -222,7 +266,7 @@ export default function SyncClipboard() {
           return null;
         }
 
-        return { index, blobId };
+        return { index, blobId, encrypted };
       } catch (err) {
         if (err instanceof UploadError) {
           addLog({
@@ -240,7 +284,7 @@ export default function SyncClipboard() {
         setSyncDirection(null);
       }
     },
-    [addLog, t, updateProgressLog, logout, router],
+    [addLog, t, updateProgressLog, logout, router, userId, systemInfo],
   );
 
   /**
@@ -302,10 +346,13 @@ export default function SyncClipboard() {
       });
 
       addLog({
-        message: t("logs.uploaded", {
-          type: t(type),
-          index: uploaded.index,
-        }),
+        message: t(
+          uploaded.encrypted ? "logs.uploadedEncrypted" : "logs.uploaded",
+          {
+            type: t(type),
+            index: uploaded.index,
+          },
+        ),
         level: LogLevel.Success,
       });
 
@@ -624,18 +671,41 @@ export default function SyncClipboard() {
       await pushClipboard();
       return;
     }
-    const type = rawType;
     const clientName = response.headers.get("x-clientname");
     setSyncDirection("in");
+
+    let blob = await getBlob();
+    let type: ClipboardType = rawType;
+    let decryptedFileName = "";
+    const encrypted = await isEncryptedBlob(blob);
+
+    if (encrypted) {
+      const passphrase = loadEncryptionPassphrase(userId);
+      if (!passphrase) {
+        addLog({ message: t("logs.encryptedNeedKey"), level: LogLevel.Error });
+        return;
+      }
+      try {
+        const decrypted = await decryptClipboardBlob(blob, passphrase);
+        blob = decrypted.blob;
+        type = decrypted.metadata.type;
+        decryptedFileName = decrypted.metadata.fileName ?? "";
+      } catch (err) {
+        if (err instanceof DecryptionError) {
+          addLog({ message: t("logs.decryptFailed"), level: LogLevel.Error });
+          return;
+        }
+        throw err;
+      }
+    }
+
     addLog({
-      message: t("logs.received", {
+      message: t(encrypted ? "logs.receivedEncrypted" : "logs.received", {
         type: t(type),
         index: remoteIndex,
         clientName: clientName ?? "UNKNOWN",
       }),
     });
-
-    let blob = await getBlob();
 
     if (type === "text" || type === "screenshot") {
       // Format or rebuild blob
@@ -717,14 +787,18 @@ export default function SyncClipboard() {
     }
 
     if (type === "file") {
-      let fileName = response.headers.get("x-filename");
+      let fileName = encrypted
+        ? decryptedFileName
+        : response.headers.get("x-filename") ?? "";
       if (!fileName) {
         return;
       }
-      try {
-        fileName = decodeURIComponent(fileName);
-      } catch {
-        // Keep raw header value if a CLI caller sent an unencoded '%' character.
+      if (!encrypted) {
+        try {
+          fileName = decodeURIComponent(fileName);
+        } catch {
+          // Keep raw header value if a CLI caller sent an unencoded '%' character.
+        }
       }
 
       // 先将 blob 转换为 ArrayBuffer，避免在异步操作中被垃圾回收
@@ -877,10 +951,13 @@ export default function SyncClipboard() {
     });
 
     addLog({
-      message: t("logs.uploaded", {
-        type: t("file"),
-        index: uploaded.index,
-      }),
+      message: t(
+        uploaded.encrypted ? "logs.uploadedEncrypted" : "logs.uploaded",
+        {
+          type: t("file"),
+          index: uploaded.index,
+        },
+      ),
       level: LogLevel.Success,
     });
   };
