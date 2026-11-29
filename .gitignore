@@ -1,6 +1,7 @@
 .gcopy
 .dev/
 /dist/
+/vendor/
 frontend/.env
 output/
 bin/

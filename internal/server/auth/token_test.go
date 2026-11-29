@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/gorilla/sessions"
 )
 
 func TestGenerateToken(t *testing.T) {
@@ -120,14 +119,13 @@ func TestValidateTokenFormat(t *testing.T) {
 
 func TestTokenAuthGenerateAndVerifyRoutes(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	store := sessions.NewCookieStore([]byte("test-secret-key-16"))
-	tokenAuth := NewTokenAuth(store)
+	tokenAuth := NewTokenAuth()
 
 	router := gin.New()
 	v1 := router.Group("/api/v1")
 	tokenAuth.RegisterRoutes(v1)
 
-	// 1. Generate a new token and verify session cookie is issued.
+	// 1. Generate a new stateless token (no session cookie).
 	recGen := httptest.NewRecorder()
 	reqGen := httptest.NewRequest(http.MethodPost, "/api/v1/user/token/generate", nil)
 	router.ServeHTTP(recGen, reqGen)
@@ -144,8 +142,8 @@ func TestTokenAuthGenerateAndVerifyRoutes(t *testing.T) {
 	if err := ValidateTokenFormat(genResp.UserID); err != nil {
 		t.Fatalf("generated userId %q invalid: %v", genResp.UserID, err)
 	}
-	if len(recGen.Result().Cookies()) == 0 {
-		t.Fatal("expected session cookie on token generate")
+	if len(recGen.Result().Cookies()) != 0 {
+		t.Fatalf("expected no session cookies on stateless token generate, got %d", len(recGen.Result().Cookies()))
 	}
 
 	// 2. Verify an existing valid token.
@@ -160,17 +158,15 @@ func TestTokenAuthGenerateAndVerifyRoutes(t *testing.T) {
 	if recVerify.Code != http.StatusOK {
 		t.Fatalf("verify status = %d, body = %s", recVerify.Code, recVerify.Body.String())
 	}
-
-	reqCheck := httptest.NewRequest(http.MethodGet, "/", nil)
-	for _, cookie := range recVerify.Result().Cookies() {
-		reqCheck.AddCookie(cookie)
+	var verifyResp struct {
+		UserID   string `json:"userId"`
+		LoggedIn bool   `json:"loggedIn"`
 	}
-	session, err := GetSession(store, reqCheck, UserSessionName)
-	if err != nil || !IsAuthenticated(session) {
-		t.Fatalf("expected verified session to be authenticated, err=%v", err)
+	if err := json.Unmarshal(recVerify.Body.Bytes(), &verifyResp); err != nil {
+		t.Fatalf("decode verify response: %v", err)
 	}
-	if userID, _ := GetUserIDFromSession(session); userID != "AbCd1234" {
-		t.Fatalf("session userID = %q, want AbCd1234", userID)
+	if !verifyResp.LoggedIn || verifyResp.UserID != "AbCd1234" {
+		t.Fatalf("unexpected verify response: %+v", verifyResp)
 	}
 
 	// 3. Reject wrong-length token with 422.

@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/gorilla/sessions"
 	"github.com/llaoj/gcopy/internal/config"
 	"github.com/llaoj/gcopy/internal/gcopy"
 )
@@ -97,10 +96,9 @@ func TestBearerTokenCurlPushAndPull(t *testing.T) {
 
 	logger := newSilentLogger()
 	s := &Server{
-		wall:         NewWall(logger, 0),
-		config:       &config.Config{MaxContentLength: 1},
-		log:          logger,
-		sessionStore: sessions.NewCookieStore([]byte("test-secret-key-16")),
+		wall:   NewWall(logger, 0),
+		config: &config.Config{MaxContentLength: 1},
+		log:    logger,
 	}
 
 	r := gin.New()
@@ -211,11 +209,10 @@ func TestClipboardEdgeCasesAndConcurrency(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	logger := newSilentLogger()
 	s := &Server{
-		wall:         NewWall(logger, 0),
-		notifier:     NewNotifier(),
-		config:       &config.Config{MaxContentLength: 1}, // 1 MiB cap
-		log:          logger,
-		sessionStore: sessions.NewCookieStore([]byte("test-secret-key-16")),
+		wall:     NewWall(logger, 0),
+		notifier: NewNotifier(),
+		config:   &config.Config{MaxContentLength: 1}, // 1 MiB cap
+		log:      logger,
 	}
 
 	router := gin.New()
@@ -344,11 +341,10 @@ func TestClipboardIndexNeverCollidesAcrossServerRestartOrExpiry(t *testing.T) {
 
 	newRouter := func() *gin.Engine {
 		srv := &Server{
-			wall:         NewWall(logger, 0),
-			notifier:     NewNotifier(),
-			config:       &config.Config{MaxContentLength: 1},
-			log:          logger,
-			sessionStore: sessions.NewCookieStore([]byte("test-secret-key-16")),
+			wall:     NewWall(logger, 0),
+			notifier: NewNotifier(),
+			config:   &config.Config{MaxContentLength: 1},
+			log:      logger,
 		}
 		r := gin.New()
 		v1 := r.Group("/api/v1")

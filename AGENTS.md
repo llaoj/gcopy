@@ -7,7 +7,6 @@ Notes for working in this repo. Read this before running builds/tests.
 - `internal/` — Go backend (Gin). `cmd/gcopy.go` is the entrypoint.
 - `frontend/` — Next.js app (App Router), statically exported into the Go binary.
 - `docs/` — VitePress documentation site (`docs.gcopy.link`); build/preview via `make docs-build` / `make docs-dev`.
-- `vendor/` — Go vendored deps; run `make gomod` after changing `go.mod`.
 - `internal/static/dist/` — embedded frontend build output (gitignored; produced by `make frontend-build`).
 
 ## Dev environment
@@ -70,8 +69,9 @@ Use the established domain terms consistently across Go and TypeScript. Prefer p
 - **`ClipboardCursor`** (`frontend/lib/clipboard-cursor.ts`, `loadClipboardCursor` / `saveClipboardCursor`) — per-user local browser sync cursor `{ index, blobId }` persisted in `localStorage` (`gcopy:clipboard:<userId>`).
 - **`HistoryItemEntity`** (`frontend/models/history.ts`) — local IndexedDB (`GCopyDB.history`) entry extending `Clipboard` (`dataArrayBuffer`, `dataType`, `createdAt`, `pin`).
 - **User identity (`token` / `userID` / `userId`)** — an 8-character alphanumeric `token` identifies a shared clipboard space:
-  - Wire JSON and session keys use camelCase `"userId"` and `"loggedIn"` (`auth.SessionKeyUserID`, `auth.SessionKeyLoggedIn`).
-  - Go identifiers use idiomatic `userID` (`GetUserIDFromSession`, `getUserIDFromContext`); TypeScript identifiers use `userId`.
+  - Stateless `Authorization: Bearer <token>` authentication (no session cookies); browser clients persist the token in `localStorage` (`gcopy:token` via `frontend/lib/auth-token.ts`) and reverse proxies may inject `Authorization: Bearer <token>` upstream.
+  - Wire JSON uses camelCase `"userId"` and `"loggedIn"`.
+  - Go identifiers use idiomatic `userID` (`getUserIDFromContext`); TypeScript identifiers use `userId`.
 - **Protocol headers** (`internal/gcopy/constants.go`) — `gcopy.HeaderIndex` (`X-Index`), `gcopy.HeaderType` (`X-Type`), `gcopy.HeaderFileName` (`X-FileName`), `gcopy.HeaderClientName` (`X-ClientName`).
 
 ### Naming rules
@@ -92,4 +92,4 @@ Use the established domain terms consistently across Go and TypeScript. Prefer p
 
 ## Auth
 
-- Token-only. There is **no** `-auth-mode` / `-smtp-*` config anymore; the token is 8 chars and reservations are tracked in an in-memory registry.
+- Stateless Bearer token only (`Authorization: Bearer <8-char-token>`). No session cookies, no `-app-key`, and no `-auth-mode` / `-smtp-*` config. Token generation uniqueness is tracked in an in-memory registry.

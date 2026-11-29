@@ -29,7 +29,7 @@ make bin/gcopy
 curl -sSL https://raw.githubusercontent.com/llaoj/gcopy/main/scripts/gen-cert.sh | bash
 
 # 2. 启动
-./gcopy -app-key=<your-key> -tls-cert-file=cert.pem -tls-key-file=key.pem
+./gcopy -tls-cert-file=cert.pem -tls-key-file=key.pem
 ```
 
 访问 `https://<host>:3375`，浏览器会提示证书不受信任，选择继续即可。
@@ -84,7 +84,6 @@ GCopy 以 HTTP 启动，由反向代理（Nginx、Caddy 等）处理 TLS：
 
 | 参数 | 环境变量 | 默认值 | 说明 |
 |------|---------|--------|------|
-| `-app-key` | `GCOPY_APP_KEY` | - | 加密密钥（至少 16 个字符，必需） |
 | `-listen` | `GCOPY_LISTEN` | `:3375` | 监听地址 |
 | `-tls-cert-file` | `GCOPY_TLS_CERT_FILE` | - | TLS 证书文件 |
 | `-tls-key-file` | `GCOPY_TLS_KEY_FILE` | - | TLS 密钥文件 |

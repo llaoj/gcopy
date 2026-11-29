@@ -50,7 +50,6 @@ func TestEnvOr(t *testing.T) {
 
 func TestConfigValidate(t *testing.T) {
 	validBase := Config{
-		AppKey:           "0123456789abcdef",
 		Listen:           ":3375",
 		MaxContentLength: 10,
 		MaxMemory:        512,
@@ -70,8 +69,6 @@ func TestConfigValidate(t *testing.T) {
 		name   string
 		mutate func(*Config)
 	}{
-		{"empty app-key", func(c *Config) { c.AppKey = "" }},
-		{"short app-key", func(c *Config) { c.AppKey = "short-key-15chr" }},
 		{"zero max-content-length", func(c *Config) { c.MaxContentLength = 0 }},
 		{"negative max-content-length", func(c *Config) { c.MaxContentLength = -5 }},
 		{"negative max-memory", func(c *Config) { c.MaxMemory = -1 }},

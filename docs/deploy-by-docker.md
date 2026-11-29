@@ -17,7 +17,6 @@ docker run -d \
   -p 3375:3375 \
   -v $(pwd)/cert.pem:/cert.pem:ro \
   -v $(pwd)/key.pem:/key.pem:ro \
-  -e GCOPY_APP_KEY=your-secret-key-min-16-chars \
   -e GCOPY_TLS_CERT_FILE=/cert.pem \
   -e GCOPY_TLS_KEY_FILE=/key.pem \
   llaoj/gcopy:latest
@@ -35,12 +34,7 @@ All configuration is done via environment variables with the `GCOPY_` prefix.
 
 ### Token Authentication
 
-Users authenticate with an 8-character token.
-
-```yaml
-# docker run equivalent
--e GCOPY_APP_KEY=your-secret-key-min-16-chars
-```
+Users authenticate with an 8-character token via `Authorization: Bearer <token>` — no server-side secret key or session database is required.
 
 ### TLS (Built-in HTTPS)
 
@@ -71,7 +65,6 @@ Configure the reverse proxy to forward HTTPS traffic to port 3375.
 
 | Variable | Description | Default | Required |
 |----------|-------------|---------|----------|
-| `GCOPY_APP_KEY` | Encryption key (min 16 characters) | - | Yes |
 | `GCOPY_LISTEN` | Listen address | `:3375` | No |
 | `GCOPY_TLS_CERT_FILE` | TLS certificate file path | - | No |
 | `GCOPY_TLS_KEY_FILE` | TLS key file path | - | No |

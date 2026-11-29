@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/gorilla/sessions"
 	"github.com/llaoj/gcopy/internal/config"
 )
 
@@ -66,11 +65,10 @@ func TestClipboardEventsSSEStream(t *testing.T) {
 
 	logger := newSilentLogger()
 	s := &Server{
-		wall:         NewWall(logger, 0),
-		notifier:     NewNotifier(),
-		config:       &config.Config{MaxContentLength: 1},
-		log:          logger,
-		sessionStore: sessions.NewCookieStore([]byte("test-secret-key-16")),
+		wall:     NewWall(logger, 0),
+		notifier: NewNotifier(),
+		config:   &config.Config{MaxContentLength: 1},
+		log:      logger,
 	}
 
 	r := gin.New()

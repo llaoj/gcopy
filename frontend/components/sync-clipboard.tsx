@@ -21,6 +21,7 @@ import {
   clipboardRead,
   ClipboardPermissionError,
 } from "@/lib/clipboard";
+import { clearAuthToken, getAuthHeaders } from "@/lib/auth-token";
 import {
   loadClipboardCursor,
   saveClipboardCursor,
@@ -184,6 +185,7 @@ export default function SyncClipboard() {
           url: "/api/v1/clipboard",
           blob,
           headers: {
+            ...getAuthHeaders(),
             "Content-Type": blob.type,
             "X-Type": type,
             "X-FileName": type === "file" ? encodeURIComponent(fileName) : "",
@@ -200,6 +202,7 @@ export default function SyncClipboard() {
         });
 
         if (response.status == 401) {
+          clearAuthToken();
           redirectToLogin(router);
           return null;
         }
@@ -580,6 +583,7 @@ export default function SyncClipboard() {
       "/api/v1/clipboard",
       {
         headers: {
+          ...getAuthHeaders(),
           "X-Index": localIndex ? String(localIndex) : "",
         },
       },
@@ -589,6 +593,7 @@ export default function SyncClipboard() {
     );
 
     if (response.status == 401) {
+      clearAuthToken();
       redirectToLogin(router);
       return;
     }

@@ -16,6 +16,8 @@ ARG TARGETARCH
 ARG VERSION
 
 WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
 COPY . .
 
 # Copy frontend build output into the Go embed directory

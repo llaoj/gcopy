@@ -29,7 +29,7 @@ The browser Clipboard API requires HTTPS. The following example uses a self-sign
 curl -sSL https://raw.githubusercontent.com/llaoj/gcopy/main/scripts/gen-cert.sh | bash
 
 # 2. Start
-./gcopy -app-key=<your-key> -tls-cert-file=cert.pem -tls-key-file=key.pem
+./gcopy -tls-cert-file=cert.pem -tls-key-file=key.pem
 ```
 
 Visit `https://<host>:3375`. The browser will warn about the self-signed certificate — proceed to continue.
@@ -84,7 +84,6 @@ Configure the reverse proxy to forward HTTPS traffic to port 3375.
 
 | Flag | Environment Variable | Default | Description |
 |------|---------------------|---------|-------------|
-| `-app-key` | `GCOPY_APP_KEY` | - | Encryption key (min 16 characters, required) |
 | `-listen` | `GCOPY_LISTEN` | `:3375` | Listen address |
 | `-tls-cert-file` | `GCOPY_TLS_CERT_FILE` | - | TLS certificate file |
 | `-tls-key-file` | `GCOPY_TLS_KEY_FILE` | - | TLS key file |

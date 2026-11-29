@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getAuthHeaders } from "@/lib/auth-token";
 import type { ClipboardType } from "@/lib/clipboard";
 import { loadClipboardCursor } from "@/lib/clipboard-cursor";
+import { consumeSSEStream } from "@/lib/sse";
 
 export interface ClipboardEvent {
   index: number;
@@ -10,8 +12,12 @@ export interface ClipboardEvent {
   clientName?: string;
 }
 
-// Listen to `/api/v1/clipboard/events` (SSE) while the tab is visible; close
-// the stream when hidden so background tabs hold zero server connections.
+const INITIAL_RECONNECT_DELAY_MS = 1000;
+const MAX_RECONNECT_DELAY_MS = 30000;
+
+// Listen to `/api/v1/clipboard/events` (SSE over fetch so Authorization Bearer
+// headers are sent cleanly) while the tab is visible; abort the stream when
+// hidden so background tabs hold zero server connections.
 export default function useClipboardEvents({
   userId,
   enabled,
@@ -76,56 +82,95 @@ export default function useClipboardEvents({
   }, [userId, recomputeHasNew]);
 
   useEffect(() => {
-    if (
-      !enabled ||
-      paused ||
-      !userId ||
-      typeof window === "undefined" ||
-      typeof window.EventSource === "undefined"
-    ) {
+    if (!enabled || paused || !userId || typeof window === "undefined") {
       return;
     }
 
-    let eventSource: EventSource | null = null;
+    let disposed = false;
+    let controller: AbortController | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
 
-    function close() {
-      if (eventSource) {
-        eventSource.close();
-        eventSource = null;
+    function clearReconnectTimer() {
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
       }
     }
 
-    function connect() {
-      if (document.visibilityState !== "visible" || eventSource) {
+    function close() {
+      clearReconnectTimer();
+      if (controller) {
+        controller.abort();
+        controller = null;
+      }
+    }
+
+    function scheduleReconnect() {
+      if (disposed || document.visibilityState !== "visible") {
         return;
       }
-      const stream = new EventSource("/api/v1/clipboard/events", {
-        withCredentials: true,
-      });
-      eventSource = stream;
+      clearReconnectTimer();
+      const delay = reconnectDelay;
+      reconnectDelay = Math.min(reconnectDelay * 2, MAX_RECONNECT_DELAY_MS);
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        void connect();
+      }, delay);
+    }
 
-      stream.onmessage = (message) => {
-        try {
-          applyEvent(JSON.parse(message.data) as ClipboardEvent);
-        } catch {
-          // Ignore malformed event payloads.
-        }
-      };
+    async function connect() {
+      if (disposed || document.visibilityState !== "visible" || controller) {
+        return;
+      }
+      clearReconnectTimer();
+      const currentController = new AbortController();
+      controller = currentController;
 
-      stream.onerror = () => {
-        // When the server rejects with non-200 (e.g. 401/429), browsers mark
-        // readyState CLOSED; clear the reference so `online`/`pageshow` can
-        // reconnect cleanly later. For transient network drops, readyState is
-        // CONNECTING and EventSource reconnects automatically on its own.
-        if (stream.readyState === EventSource.CLOSED) {
-          eventSource = null;
+      try {
+        const response = await fetch("/api/v1/clipboard/events", {
+          headers: {
+            Accept: "text/event-stream",
+            ...getAuthHeaders(),
+          },
+          cache: "no-store",
+          signal: currentController.signal,
+        });
+
+        if (response.status === 401 || response.status === 403) {
+          return;
         }
-      };
+        if (!response.ok || !response.body) {
+          throw new Error(`SSE status ${response.status}`);
+        }
+
+        reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
+        await consumeSSEStream(response.body, (data) => {
+          try {
+            applyEvent(JSON.parse(data) as ClipboardEvent);
+          } catch {
+            // Ignore malformed event payloads.
+          }
+        });
+
+        if (!currentController.signal.aborted) {
+          scheduleReconnect();
+        }
+      } catch {
+        if (!currentController.signal.aborted) {
+          scheduleReconnect();
+        }
+      } finally {
+        if (controller === currentController) {
+          controller = null;
+        }
+      }
     }
 
     function onVisibilityChange() {
       if (document.visibilityState === "visible") {
-        connect();
+        reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
+        void connect();
       } else {
         close();
       }
@@ -133,17 +178,19 @@ export default function useClipboardEvents({
 
     function onReconnectTrigger() {
       if (document.visibilityState === "visible") {
-        connect();
+        reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
+        void connect();
       }
     }
 
-    connect();
+    void connect();
 
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("online", onReconnectTrigger);
     window.addEventListener("pageshow", onReconnectTrigger);
 
     return () => {
+      disposed = true;
       close();
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("online", onReconnectTrigger);

@@ -12,7 +12,7 @@ import (
 )
 
 // EnvOr returns the environment variable value for the given flag name,
-// using the GCOPY_ prefix and converting dashes to underscores (e.g. "app-key" → "GCOPY_APP_KEY").
+// using the GCOPY_ prefix and converting dashes to underscores (e.g. "max-memory" → "GCOPY_MAX_MEMORY").
 // Returns the fallback if the environment variable is not set or cannot be parsed.
 func EnvOr[T any](name string, fallback T) T {
 	key := "GCOPY_" + strings.ToUpper(strings.ReplaceAll(name, "-", "_"))
@@ -43,12 +43,6 @@ func EnvOr[T any](name string, fallback T) T {
 }
 
 func (c *Config) Validate() error {
-	if c.AppKey == "" {
-		return errors.New("app-key cannot be empty")
-	}
-	if len(c.AppKey) < 16 {
-		return errors.New("app-key must be at least 16 characters")
-	}
 	if c.MaxContentLength <= 0 {
 		return errors.New("max-content-length must be positive")
 	}
@@ -68,7 +62,6 @@ func Get() *Config {
 
 	flagVersion := flag.Bool("version", false, "Print version")
 	debug := flag.Bool("debug", EnvOr("debug", false), "Enable debug mode")
-	appKey := flag.String("app-key", EnvOr("app-key", ""), "Encryption Key")
 
 	listen := flag.String("listen", EnvOr("listen", ":3375"), "The server will listen this ip and port, format: [ip]:port")
 	tlsCertFile := flag.String("tls-cert-file", EnvOr("tls-cert-file", ""), "Path to TLS certificate file")
@@ -86,7 +79,6 @@ func Get() *Config {
 
 	candidate := &Config{
 		Debug:            *debug,
-		AppKey:           *appKey,
 		Listen:           *listen,
 		TLSCertFile:      *tlsCertFile,
 		TLSKeyFile:       *tlsKeyFile,

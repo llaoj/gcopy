@@ -3,7 +3,10 @@
 import { Suspense, FormEvent, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useSWRConfig } from "swr";
 import Logo from "@/components/logo";
+import { userApiRoute } from "@/lib/auth";
+import { isValidTokenFormat, saveAuthToken } from "@/lib/auth-token";
 
 function TokenLoginForm() {
   const searchParams = useSearchParams();
@@ -16,6 +19,7 @@ function TokenLoginForm() {
   const t = useTranslations("TokenLogin");
   const [errorMessage, setErrorMessage] = useState("");
   const router = useRouter();
+  const { mutate } = useSWRConfig();
 
   useEffect(() => {
     if (tokenParam) {
@@ -38,6 +42,12 @@ function TokenLoginForm() {
 
     if (response.status == 200) {
       const data = await response.json();
+      saveAuthToken(data.userId);
+      await mutate(
+        userApiRoute,
+        { userId: data.userId, loggedIn: true },
+        { revalidate: false },
+      );
       setGeneratedToken(data.userId);
       setSubmitting(false);
       return;
@@ -52,16 +62,8 @@ function TokenLoginForm() {
     setSubmitting(true);
     setErrorMessage("");
 
-    // 前端校验：长度必须为8
-    if (!inputToken || inputToken.length !== 8) {
-      setErrorMessage(t("invalidToken"));
-      setSubmitting(false);
-      return;
-    }
-
-    // 前端校验：只允许字母和数字（A-Z, a-z, 0-9）
-    const tokenPattern = /^[A-Za-z0-9]{8}$/;
-    if (!tokenPattern.test(inputToken)) {
+    // 前端校验：8 位字母数字（A-Z, a-z, 0-9）
+    if (!isValidTokenFormat(inputToken)) {
       setErrorMessage(t("invalidToken"));
       setSubmitting(false);
       return;
@@ -77,6 +79,12 @@ function TokenLoginForm() {
     });
 
     if (response.status == 200) {
+      saveAuthToken(inputToken);
+      await mutate(
+        userApiRoute,
+        { userId: inputToken, loggedIn: true },
+        { revalidate: false },
+      );
       router.push(`/`);
       return;
     }

@@ -17,7 +17,6 @@ docker run -d \
   -p 3375:3375 \
   -v $(pwd)/cert.pem:/cert.pem:ro \
   -v $(pwd)/key.pem:/key.pem:ro \
-  -e GCOPY_APP_KEY=your-secret-key-min-16-chars \
   -e GCOPY_TLS_CERT_FILE=/cert.pem \
   -e GCOPY_TLS_KEY_FILE=/key.pem \
   llaoj/gcopy:latest
@@ -35,11 +34,7 @@ docker run -d \
 
 ### 令牌认证
 
-用户使用 8 位字符令牌认证。
-
-```yaml
--e GCOPY_APP_KEY=your-secret-key-min-16-chars
-```
+用户使用 8 位字符令牌通过 `Authorization: Bearer <token>` 无状态认证，无需在服务端配置密钥或数据库。
 
 ### TLS（内置 HTTPS）
 
@@ -70,7 +65,6 @@ GCopy 以 HTTP 启动，由反向代理（Nginx、Caddy 等）处理 TLS：
 
 | 变量 | 说明 | 默认值 | 必需 |
 |------|------|--------|------|
-| `GCOPY_APP_KEY` | 加密密钥（至少 16 个字符） | - | 是 |
 | `GCOPY_LISTEN` | 监听地址 | `:3375` | 否 |
 | `GCOPY_TLS_CERT_FILE` | TLS 证书文件路径 | - | 否 |
 | `GCOPY_TLS_KEY_FILE` | TLS 密钥文件路径 | - | 否 |

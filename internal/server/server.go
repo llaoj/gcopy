@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,7 +15,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/gorilla/sessions"
 	"github.com/llaoj/gcopy/internal/config"
 	"github.com/llaoj/gcopy/internal/gcopy"
 	applog "github.com/llaoj/gcopy/internal/log"
@@ -24,12 +25,11 @@ import (
 )
 
 type Server struct {
-	wall         *Wall
-	notifier     *Notifier
-	config       *config.Config
-	log          *applog.Logger
-	sessionStore sessions.Store
-	tokenAuth    *auth.TokenAuth
+	wall      *Wall
+	notifier  *Notifier
+	config    *config.Config
+	log       *applog.Logger
+	tokenAuth *auth.TokenAuth
 	// clipboardMu serializes the read-modify-write of the clipboard index.
 	// A single global mutex is enough here: the critical section is tiny and
 	// uploads are infrequent.
@@ -38,24 +38,20 @@ type Server struct {
 
 func NewServer(baseLog *logrus.Logger) *Server {
 	cfg := config.Get()
-	sessionStore := sessions.NewCookieStore([]byte(cfg.AppKey))
-	sessionStore.Options.HttpOnly = true
-	sessionStore.Options.SameSite = http.SameSiteLaxMode
-	// GCopy requires HTTPS (the browser Clipboard API needs a secure context),
-	// so the session cookie is always Secure.
-	sessionStore.Options.Secure = true
+	rawSecret := make([]byte, 32)
+	_, _ = rand.Read(rawSecret)
+	logSecret := hex.EncodeToString(rawSecret)
 
-	tokenAuth := auth.NewTokenAuth(sessionStore)
-	appLogger := applog.New(baseLog, cfg.AppKey)
+	tokenAuth := auth.NewTokenAuth()
+	appLogger := applog.New(baseLog, logSecret)
 	maxBytes := int64(cfg.MaxMemory) * 1024 * 1024
 
 	s := &Server{
-		wall:         NewWall(appLogger, maxBytes),
-		notifier:     NewNotifier(),
-		config:       cfg,
-		log:          appLogger,
-		sessionStore: sessionStore,
-		tokenAuth:    tokenAuth,
+		wall:      NewWall(appLogger, maxBytes),
+		notifier:  NewNotifier(),
+		config:    cfg,
+		log:       appLogger,
+		tokenAuth: tokenAuth,
 	}
 
 	return s
@@ -88,8 +84,6 @@ func (s *Server) Run() {
 
 	// Register auth routes
 	s.tokenAuth.RegisterRoutes(v1)
-
-	v1.GET("/user/logout", s.logoutHandler)
 	v1.GET("/user", s.getUserHandler)
 
 	v1.Use(s.verifyAuthMiddleware)

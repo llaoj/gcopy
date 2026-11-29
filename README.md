@@ -80,7 +80,6 @@ docker run -d \
   -p 3375:3375 \
   -v $(pwd)/cert.pem:/cert.pem:ro \
   -v $(pwd)/key.pem:/key.pem:ro \
-  -e GCOPY_APP_KEY=your-secret-key-min-16-chars \
   -e GCOPY_TLS_CERT_FILE=/cert.pem \
   -e GCOPY_TLS_KEY_FILE=/key.pem \
   llaoj/gcopy:latest
