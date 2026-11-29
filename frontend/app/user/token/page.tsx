@@ -3,10 +3,9 @@
 import { Suspense, FormEvent, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useSWRConfig } from "swr";
 import Logo from "@/components/logo";
-import { userApiRoute } from "@/lib/auth";
-import { isValidTokenFormat, saveAuthToken } from "@/lib/auth-token";
+import useAuth from "@/lib/auth";
+import { isValidTokenFormat } from "@/lib/auth-token";
 
 function TokenLoginForm() {
   const searchParams = useSearchParams();
@@ -19,7 +18,7 @@ function TokenLoginForm() {
   const t = useTranslations("TokenLogin");
   const [errorMessage, setErrorMessage] = useState("");
   const router = useRouter();
-  const { mutate } = useSWRConfig();
+  const { login } = useAuth();
 
   useEffect(() => {
     if (tokenParam) {
@@ -28,7 +27,7 @@ function TokenLoginForm() {
     }
   }, [tokenParam]);
 
-  const generateToken = async () => {
+  const handleGenerateToken = async () => {
     setSubmitting(true);
     setErrorMessage("");
 
@@ -42,12 +41,7 @@ function TokenLoginForm() {
 
     if (response.status == 200) {
       const data = await response.json();
-      saveAuthToken(data.userId);
-      await mutate(
-        userApiRoute,
-        { userId: data.userId, loggedIn: true },
-        { revalidate: false },
-      );
+      await login(data.userId);
       setGeneratedToken(data.userId);
       setSubmitting(false);
       return;
@@ -57,7 +51,7 @@ function TokenLoginForm() {
     setSubmitting(false);
   };
 
-  const verifyToken = async (event: FormEvent) => {
+  const handleVerifyToken = async (event: FormEvent) => {
     event.preventDefault();
     setSubmitting(true);
     setErrorMessage("");
@@ -79,12 +73,7 @@ function TokenLoginForm() {
     });
 
     if (response.status == 200) {
-      saveAuthToken(inputToken);
-      await mutate(
-        userApiRoute,
-        { userId: inputToken, loggedIn: true },
-        { revalidate: false },
-      );
+      await login(inputToken);
       router.push(`/`);
       return;
     }
@@ -145,7 +134,7 @@ function TokenLoginForm() {
 
         {/* Verify token form */}
         {showVerifyForm ? (
-          <form onSubmit={verifyToken} className="flex flex-col gap-4">
+          <form onSubmit={handleVerifyToken} className="flex flex-col gap-4">
             <p>{t("verifySubTitle")}</p>
 
             <div>
@@ -187,7 +176,7 @@ function TokenLoginForm() {
                     type="button"
                     className="btn btn-primary btn-lg flex-1"
                     disabled={submitting}
-                    onClick={generateToken}
+                    onClick={handleGenerateToken}
                   >
                     {t("generateButton")}
                   </button>

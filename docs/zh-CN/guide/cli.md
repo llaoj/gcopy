@@ -1,6 +1,6 @@
 # 命令行 `curl`、SSH 与 iOS 快捷指令
 
-除了浏览器登录外，GCopy 的 `/api/v1/clipboard` 接口原生支持 `Authorization: Bearer <8位令牌>` 请求头。无需在远程服务器上安装任何客户端，直接用系统自带的 `curl` 或 iPhone「快捷指令」即可与电脑剪贴板双向同步。
+GCopy 的 `/api/v1/clipboard` 接口采用无状态 `Authorization: Bearer <8位令牌>` 请求头认证。无需在远程服务器上安装任何客户端，直接用系统自带的 `curl` 或 iPhone「快捷指令」即可与电脑剪贴板双向同步。
 
 ## 1. 使用 `curl` 同步（SSH 远程服务器利器）
 

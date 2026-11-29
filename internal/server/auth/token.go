@@ -50,16 +50,6 @@ func ValidateTokenFormat(token string) error {
 	return nil
 }
 
-// HasBearerScheme reports whether authHeader uses the HTTP Bearer authentication scheme.
-func HasBearerScheme(authHeader string) bool {
-	trimmed := strings.TrimSpace(authHeader)
-	if strings.EqualFold(trimmed, "Bearer") {
-		return true
-	}
-	const prefix = "Bearer "
-	return len(trimmed) >= len(prefix) && strings.EqualFold(trimmed[:len(prefix)], prefix)
-}
-
 // ExtractBearerToken parses an HTTP Authorization header ("Bearer <token>")
 // and validates that the token matches GCopy's 8-character token format.
 func ExtractBearerToken(authHeader string) (string, bool) {

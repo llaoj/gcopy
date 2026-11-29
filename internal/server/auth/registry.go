@@ -5,13 +5,12 @@ import (
 	"time"
 )
 
-// tokenTTL is how long a reserved token is kept before it can be reused.
-// It matches the session lifetime so a token is not handed out again while
-// a session holding it may still be alive.
+// tokenTTL is how long a reserved token is kept before it can be handed out
+// again by generateTokenHandler.
 const tokenTTL = 7 * 24 * time.Hour
 
-// tokenRegistry tracks currently reserved tokens so that generated tokens are
-// unique among active sessions. It is memory-only and resets on restart.
+// tokenRegistry tracks recently generated tokens to avoid handing out
+// duplicates within tokenTTL. It is memory-only and resets on restart.
 type tokenRegistry struct {
 	tokens sync.Map // token(string) -> reservedAt(time.Time)
 	once   sync.Once

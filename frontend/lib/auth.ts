@@ -1,5 +1,9 @@
 import useSWR, { useSWRConfig } from "swr";
-import { clearAuthToken, getAuthHeaders } from "@/lib/auth-token";
+import {
+  clearAuthToken,
+  getAuthHeaders,
+  saveAuthToken,
+} from "@/lib/auth-token";
 
 interface User {
   userId?: string;
@@ -11,7 +15,7 @@ const defaultUser: User = {
   loggedIn: false,
 };
 
-export const userApiRoute = "/api/v1/user";
+const userApiRoute = "/api/v1/user";
 
 async function fetcher<JSON>(url: string): Promise<JSON> {
   try {
@@ -45,10 +49,19 @@ export default function useAuth() {
   const loggedIn = data.loggedIn;
   const { mutate } = useSWRConfig();
 
+  const login = async (token: string) => {
+    saveAuthToken(token);
+    await mutate(
+      userApiRoute,
+      { userId: token, loggedIn: true },
+      { revalidate: false },
+    );
+  };
+
   const logout = async () => {
     clearAuthToken();
     await mutate(userApiRoute, defaultUser, { revalidate: false });
   };
 
-  return { isLoading, userId, loggedIn, logout };
+  return { isLoading, userId, loggedIn, login, logout };
 }

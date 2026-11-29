@@ -61,6 +61,8 @@ Run GCopy with HTTP and let a reverse proxy (Nginx, Caddy, etc.) handle TLS:
 
 Configure the reverse proxy to forward HTTPS traffic to port 3375.
 
+> **Auto-login behind SSO / Basic Auth:** If your reverse proxy already authenticates users (e.g. Caddy + Authelia, Authentik, or HTTP Basic Auth), you can inject `Authorization: Bearer <8-char-token>` upstream (e.g. Caddy `header_up Authorization "Bearer G8K2P9X4"`) so browsers log in automatically without entering a token.
+
 ### Environment Variables Reference
 
 | Variable | Description | Default | Required |

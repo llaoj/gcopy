@@ -80,6 +80,8 @@ GCopy 以 HTTP 启动，由反向代理（Nginx、Caddy 等）处理 TLS：
 
 反向代理将 HTTPS 流量转发到 3375 端口即可。
 
+> **配合网关 SSO / Basic Auth 免输令牌登录：** 如果你在反向代理层已经启用了身份认证（如 Caddy + Authelia、Authentik 或 HTTP Basic Auth），可以在转发时向上游注入 `Authorization: Bearer <8位令牌>`（例如 Caddy 配置 `header_up Authorization "Bearer G8K2P9X4"`），浏览器打开即自动进入该剪贴板空间，无需再次输入令牌。
+
 ## 配置参考
 
 | 参数 | 环境变量 | 默认值 | 说明 |
@@ -101,4 +103,4 @@ GCopy 以 HTTP 启动，由反向代理（Nginx、Caddy 等）处理 TLS：
 ```
 
 - 前端：`https://localhost:3375`（Next.js 开发服务器，HTTPS）
-- 后端：`https://localhost:3376`（Go 服务器，TLS）
+- 后端：`http://localhost:3376`（Go 服务器）

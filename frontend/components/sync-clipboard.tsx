@@ -21,7 +21,7 @@ import {
   clipboardRead,
   ClipboardPermissionError,
 } from "@/lib/clipboard";
-import { clearAuthToken, getAuthHeaders } from "@/lib/auth-token";
+import { getAuthHeaders } from "@/lib/auth-token";
 import {
   loadClipboardCursor,
   saveClipboardCursor,
@@ -73,7 +73,7 @@ export default function SyncClipboard() {
   // 等待用户操作期间方向保持不变，流程结束或取消后才清空。
   const [syncDirection, setSyncDirection] = useState<SyncDirection>(null);
 
-  const { loggedIn, userId } = useAuth();
+  const { loggedIn, userId, logout } = useAuth();
   const { systemInfo } = useSystemInfo();
   const router = useRouter();
   const { logs, addLog, resetLog, updateProgressLog } = useLog();
@@ -202,7 +202,7 @@ export default function SyncClipboard() {
         });
 
         if (response.status == 401) {
-          clearAuthToken();
+          await logout();
           redirectToLogin(router);
           return null;
         }
@@ -240,7 +240,7 @@ export default function SyncClipboard() {
         setSyncDirection(null);
       }
     },
-    [addLog, t, updateProgressLog, router],
+    [addLog, t, updateProgressLog, logout, router],
   );
 
   /**
@@ -593,7 +593,7 @@ export default function SyncClipboard() {
     );
 
     if (response.status == 401) {
-      clearAuthToken();
+      await logout();
       redirectToLogin(router);
       return;
     }

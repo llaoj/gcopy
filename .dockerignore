@@ -6,6 +6,7 @@
 bin
 output
 dist
+vendor
 docs
 frontend/node_modules
 frontend/.next

@@ -1,6 +1,6 @@
 # CLI, SSH & iOS Shortcuts
 
-In addition to browser sessions, GCopy natively accepts `Authorization: Bearer <TOKEN>` on `/api/v1/clipboard`. You can synchronize text, command outputs, screenshots, and files straight from headless Linux SSH servers, shell scripts, or iOS Shortcuts — with **zero extra CLI binaries to install**.
+GCopy uses stateless `Authorization: Bearer <TOKEN>` authentication on `/api/v1/clipboard`. You can synchronize text, command outputs, screenshots, and files straight from headless Linux SSH servers, shell scripts, or iOS Shortcuts — with **zero extra CLI binaries to install**.
 
 ## 1. Sync via `curl` (SSH / Terminal)
 

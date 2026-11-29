@@ -76,9 +76,9 @@ export default function useClipboardEvents({
     if (!userId) {
       return;
     }
-    const onStorage = () => recomputeHasNew(latestIndexRef.current);
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    const handleStorage = () => recomputeHasNew(latestIndexRef.current);
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
   }, [userId, recomputeHasNew]);
 
   useEffect(() => {
@@ -152,22 +152,20 @@ export default function useClipboardEvents({
             // Ignore malformed event payloads.
           }
         });
-
-        if (!currentController.signal.aborted) {
-          scheduleReconnect();
-        }
       } catch {
-        if (!currentController.signal.aborted) {
-          scheduleReconnect();
-        }
+        // Network error or intentional stream abort; handled below.
       } finally {
         if (controller === currentController) {
           controller = null;
         }
       }
+
+      if (!currentController.signal.aborted) {
+        scheduleReconnect();
+      }
     }
 
-    function onVisibilityChange() {
+    function handleVisibilityChange() {
       if (document.visibilityState === "visible") {
         reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
         void connect();
@@ -176,7 +174,7 @@ export default function useClipboardEvents({
       }
     }
 
-    function onReconnectTrigger() {
+    function handleReconnect() {
       if (document.visibilityState === "visible") {
         reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
         void connect();
@@ -185,16 +183,16 @@ export default function useClipboardEvents({
 
     void connect();
 
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    window.addEventListener("online", onReconnectTrigger);
-    window.addEventListener("pageshow", onReconnectTrigger);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("online", handleReconnect);
+    window.addEventListener("pageshow", handleReconnect);
 
     return () => {
       disposed = true;
       close();
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      window.removeEventListener("online", onReconnectTrigger);
-      window.removeEventListener("pageshow", onReconnectTrigger);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("online", handleReconnect);
+      window.removeEventListener("pageshow", handleReconnect);
     };
   }, [enabled, paused, userId, applyEvent]);
 
