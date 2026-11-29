@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/llaoj/gcopy/pkg/version"
+	"github.com/llaoj/gcopy/internal/version"
 )
 
 // EnvOr returns the environment variable value for the given flag name,

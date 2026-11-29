@@ -1,7 +1,10 @@
 package log
 
 import (
-	"github.com/llaoj/gcopy/pkg/utils"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+
 	"github.com/sirupsen/logrus"
 )
 
@@ -27,6 +30,13 @@ func (l *Logger) Analytics(event, userID string, fields logrus.Fields) {
 		fields = logrus.Fields{}
 	}
 	fields["event"] = event
-	fields["user"] = utils.HashID(l.secret, userID)
+	fields["user"] = hashUserID(l.secret, userID)
 	l.WithFields(fields).Info("ANALYTICS")
+}
+
+// hashUserID returns a stable, pseudonymous 16-char hex digest for userID using secret.
+func hashUserID(secret, userID string) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	_, _ = mac.Write([]byte(userID))
+	return hex.EncodeToString(mac.Sum(nil))[:16]
 }

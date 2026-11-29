@@ -2,7 +2,7 @@ package version
 
 import "fmt"
 
-var version string = "UNKNOWN"
+var version = "UNKNOWN"
 
 func Version() string {
 	return version

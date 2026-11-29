@@ -54,7 +54,7 @@ bin/gcopy: frontend-build
 		echo "Building $$out ..."; \
 		CGO_ENABLED=$(CGO_ENABLED) GOOS=$$os GOARCH=$$arch go build \
 			-o "$$out" \
-			-ldflags '-s -w -X $(PKG)/pkg/version.version=$(VERSION)' \
+			-ldflags '-s -w -X $(PKG)/internal/version.version=$(VERSION)' \
 			./cmd; \
 	done
 
