@@ -73,21 +73,28 @@ func TestGenerateTokenUniqueness(t *testing.T) {
 
 func TestExtractBearerToken(t *testing.T) {
 	tests := []struct {
-		header string
-		want   string
-		ok     bool
+		header     string
+		wantScheme bool
+		want       string
+		ok         bool
 	}{
-		{"Bearer G8K2P9X4", "G8K2P9X4", true},
-		{"bearer aBcD1234", "aBcD1234", true},
-		{"Bearer   Z9y8X7w6  ", "Z9y8X7w6", true},
-		{"Bearer short", "", false},
-		{"Bearer toolong123", "", false},
-		{"Bearer bad-char", "", false},
-		{"Basic G8K2P9X4", "", false},
-		{"", "", false},
+		{"Bearer G8K2P9X4", true, "G8K2P9X4", true},
+		{"bearer aBcD1234", true, "aBcD1234", true},
+		{"  Bearer   Z9y8X7w6  ", true, "Z9y8X7w6", true},
+		{"Bearer short", true, "", false},
+		{"Bearer toolong123", true, "", false},
+		{"Bearer bad-char", true, "", false},
+		{"Bearer ", true, "", false},
+		{"Bearer", true, "", false},
+		{"Basic G8K2P9X4", false, "", false},
+		{"BearerToken G8K2P9X4", false, "", false},
+		{"", false, "", false},
 	}
 
 	for _, tt := range tests {
+		if gotScheme := HasBearerScheme(tt.header); gotScheme != tt.wantScheme {
+			t.Errorf("HasBearerScheme(%q) = %v, want %v", tt.header, gotScheme, tt.wantScheme)
+		}
 		got, ok := ExtractBearerToken(tt.header)
 		if ok != tt.ok || got != tt.want {
 			t.Errorf("ExtractBearerToken(%q) = (%q, %v), want (%q, %v)", tt.header, got, ok, tt.want, tt.ok)

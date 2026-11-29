@@ -36,6 +36,23 @@ func (s *Server) logoutHandler(c *gin.Context) {
 }
 
 func (s *Server) getUserHandler(c *gin.Context) {
+	if authHeader := c.GetHeader("Authorization"); auth.HasBearerScheme(authHeader) {
+		token, ok := auth.ExtractBearerToken(authHeader)
+		if !ok {
+			c.JSON(http.StatusOK, gin.H{
+				"userId":   "",
+				"loggedIn": false,
+			})
+			return
+		}
+		s.log.Analytics("active", token, nil)
+		c.JSON(http.StatusOK, gin.H{
+			"userId":   token,
+			"loggedIn": true,
+		})
+		return
+	}
+
 	session, err := auth.GetSession(s.sessionStore, c.Request, auth.UserSessionName)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "Failed to load session"})
@@ -69,7 +86,7 @@ func (s *Server) getUserHandler(c *gin.Context) {
 }
 
 func (s *Server) verifyAuthMiddleware(c *gin.Context) {
-	if authHeader := c.GetHeader("Authorization"); authHeader != "" {
+	if authHeader := c.GetHeader("Authorization"); auth.HasBearerScheme(authHeader) {
 		token, ok := auth.ExtractBearerToken(authHeader)
 		if !ok {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"message": "Invalid authorization token"})

@@ -52,9 +52,24 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
           else
-            gh release create "$TAG" dist/* \
-              --title "Release $TAG" \
-              --generate-notes
+            PREV_TAG=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
+            if [ -n "$PREV_TAG" ]; then
+              {
+                echo "## What's Changed"
+                echo ""
+                git log "${PREV_TAG}..${TAG}" --no-merges --pretty=format:"- %s (%h)"
+                echo ""
+                echo ""
+                echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/compare/${PREV_TAG}...${TAG}"
+              } > /tmp/release-notes.md
+              gh release create "$TAG" dist/* \
+                --title "Release $TAG" \
+                --notes-file /tmp/release-notes.md
+            else
+              gh release create "$TAG" dist/* \
+                --title "Release $TAG" \
+                --generate-notes
+            fi
           fi
 
   docker-build:
