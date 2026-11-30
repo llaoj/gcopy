@@ -1,12 +1,13 @@
 "use client";
 
 import Avatar from "@/components/avatar";
+import { ArrowRightEndOnRectangleIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useLocale } from "@/lib/i18n";
 import useAuth from "@/lib/auth";
 import useSystemInfo from "@/hooks/useSystemInfo";
-import { getLoginPath } from "@/lib/navigation";
+import { getLoginPath, getScanLoginPath } from "@/lib/navigation";
 
 export default function Navbar() {
   const locale = useLocale();
@@ -100,12 +101,28 @@ export default function Navbar() {
         {loggedIn ? (
           <Avatar />
         ) : systemInfo ? (
-          <Link
-            className="btn btn-primary btn-sm h-10 px-4"
-            href={getLoginPath()}
-          >
-            {t("signIn")}
-          </Link>
+          <div className="dropdown dropdown-end">
+            <div
+              tabIndex={0}
+              role="button"
+              className="btn btn-ghost btn-circle"
+              title={t("signIn")}
+              aria-label={t("signIn")}
+            >
+              <ArrowRightEndOnRectangleIcon className="h-6 w-6 -translate-x-0.5" />
+            </div>
+            <ul
+              tabIndex={0}
+              className="dropdown-content menu menu-sm mt-3 z-20 p-2 shadow-lg border border-base-300 bg-base-100 rounded-box w-40"
+            >
+              <li>
+                <Link href={getLoginPath()}>{t("signIn")}</Link>
+              </li>
+              <li>
+                <Link href={getScanLoginPath()}>{t("scanQr")}</Link>
+              </li>
+            </ul>
+          </div>
         ) : null}
       </div>
     </div>

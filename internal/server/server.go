@@ -109,6 +109,9 @@ func (s *Server) Run() {
 }
 
 func (s *Server) getClipboardHandler(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	c.Header("Vary", "Authorization")
+
 	userID, ok := getUserIDFromContext(c)
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "Unauthorized"})

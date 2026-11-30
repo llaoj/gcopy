@@ -2,6 +2,7 @@ import useSWR, { useSWRConfig } from "swr";
 import {
   clearAuthToken,
   getAuthHeaders,
+  loadAuthToken,
   saveAuthToken,
 } from "@/lib/auth-token";
 import { clearEncryptionPassphrase } from "@/lib/encryption-passphrase";
@@ -18,24 +19,36 @@ const defaultUser: User = {
 
 const userApiRoute = "/api/v1/user";
 
+function getLocalFallbackUser(): User {
+  const token = loadAuthToken();
+  if (token) {
+    return { userId: token, loggedIn: true };
+  }
+  return defaultUser;
+}
+
 async function fetcher<JSON>(url: string): Promise<JSON> {
   try {
     const response = await fetch(url, {
+      cache: "no-store",
       headers: {
         accept: "application/json",
         "content-type": "application/json",
         ...getAuthHeaders(),
       },
     });
+    if (!response.ok) {
+      return getLocalFallbackUser() as JSON;
+    }
     return response.json();
   } catch (error) {
-    // iOS Safari may block requests during downloads or heavy network activity
-    // Return default user instead of throwing to prevent UI errors
+    // iOS Safari may block requests during downloads or heavy network activity.
+    // Preserve local token auth state instead of kicking the user back to Sign in.
     console.warn(
       "Auth fetch blocked, likely due to iOS Safari network policy:",
       error,
     );
-    return defaultUser as JSON;
+    return getLocalFallbackUser() as JSON;
   }
 }
 

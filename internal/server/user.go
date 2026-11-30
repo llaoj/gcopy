@@ -19,6 +19,9 @@ func getUserIDFromContext(c *gin.Context) (string, bool) {
 }
 
 func (s *Server) getUserHandler(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	c.Header("Vary", "Authorization")
+
 	if token, ok := auth.ExtractBearerToken(c.GetHeader("Authorization")); ok {
 		s.log.Analytics("active", token, nil)
 		c.JSON(http.StatusOK, gin.H{

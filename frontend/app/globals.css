@@ -139,6 +139,46 @@ body {
   }
 }
 
+@keyframes qr-scan-line {
+  0% {
+    top: 4%;
+    opacity: 0.35;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    top: 94%;
+    opacity: 0.35;
+  }
+}
+
+.qr-scan-line {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  height: 1.5px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    oklch(var(--p)) 20%,
+    oklch(var(--p)) 80%,
+    transparent 100%
+  );
+  box-shadow: 0 0 8px 1px oklch(var(--p) / 0.55);
+  animation: qr-scan-line 2.2s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qr-scan-line {
+    animation: none;
+    top: 50%;
+    opacity: 0.8;
+  }
+}
+
 .logbox ul {
   padding-left: 1.75rem;
 }

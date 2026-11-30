@@ -38,6 +38,12 @@ func TestBearerTokenAuthFlow(t *testing.T) {
 	if recAnon.Code != http.StatusOK {
 		t.Fatalf("anonymous /user status = %d, want 200", recAnon.Code)
 	}
+	if cc := recAnon.Header().Get("Cache-Control"); cc != "no-store" {
+		t.Fatalf("anonymous /user Cache-Control = %q, want no-store", cc)
+	}
+	if vary := recAnon.Header().Get("Vary"); vary != "Authorization" {
+		t.Fatalf("anonymous /user Vary = %q, want Authorization", vary)
+	}
 	var anonUser struct {
 		UserID   string `json:"userId"`
 		LoggedIn bool   `json:"loggedIn"`
