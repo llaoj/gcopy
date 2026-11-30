@@ -93,7 +93,7 @@ const { webcrypto: crypto } = require("node:crypto");
   --data-binary @- >/dev/null
 ```
 
-- **命令行拉取并解密**：将服务端返回的密文在本地校验并解密（若是明文则原样输出；文本/截图输出到标准输出，文件则按原始文件名保存到当前目录）：
+- **命令行拉取并解密**：将服务端返回的密文在本地校验并解密（若是明文则原样输出；文本输出到标准输出，截图保存为 `screenshot.png`，文件按原始文件名保存到当前目录）：
 
 ```bash
 curl -fsSL "$GCOPY_URL/api/v1/clipboard" \
@@ -119,6 +119,11 @@ const { webcrypto: crypto } = require("node:crypto");
   const data = plain.subarray(4 + metaLen);
   if (meta.type === "file" && meta.fileName) {
     const out = path.basename(meta.fileName);
+    fs.writeFileSync(out, data);
+    console.error(`Saved ${out} (${data.length} bytes)`);
+  } else if (meta.type === "screenshot") {
+    const ext = (meta.mimeType || "image/png").split("/")[1]?.split(";")[0] || "png";
+    const out = `screenshot.${ext}`;
     fs.writeFileSync(out, data);
     console.error(`Saved ${out} (${data.length} bytes)`);
   } else {

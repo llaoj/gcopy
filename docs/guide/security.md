@@ -93,7 +93,7 @@ const { webcrypto: crypto } = require("node:crypto");
   --data-binary @- >/dev/null
 ```
 
-- **Encrypted CLI pull & decrypt**: Fetch the ciphertext and decrypt it locally (plaintext passes through untouched; text/screenshots go to `stdout`, and files are saved using their original filename):
+- **Encrypted CLI pull & decrypt**: Fetch the ciphertext and decrypt it locally (plaintext passes through untouched; text goes to `stdout`, screenshots are saved as `screenshot.png`, and files are saved using their original filename):
 
 ```bash
 curl -fsSL "$GCOPY_URL/api/v1/clipboard" \
@@ -119,6 +119,11 @@ const { webcrypto: crypto } = require("node:crypto");
   const data = plain.subarray(4 + metaLen);
   if (meta.type === "file" && meta.fileName) {
     const out = path.basename(meta.fileName);
+    fs.writeFileSync(out, data);
+    console.error(`Saved ${out} (${data.length} bytes)`);
+  } else if (meta.type === "screenshot") {
+    const ext = (meta.mimeType || "image/png").split("/")[1]?.split(";")[0] || "png";
+    const out = `screenshot.${ext}`;
     fs.writeFileSync(out, data);
     console.error(`Saved ${out} (${data.length} bytes)`);
   } else {
