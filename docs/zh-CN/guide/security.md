@@ -92,3 +92,38 @@ const { webcrypto: crypto } = require("node:crypto");
   -H "X-Type: text" \
   --data-binary @- >/dev/null
 ```
+
+- **命令行拉取并解密**：将服务端返回的密文在本地校验并解密（若是明文则原样输出；文本/截图输出到标准输出，文件则按原始文件名保存到当前目录）：
+
+```bash
+curl -fsSL "$GCOPY_URL/api/v1/clipboard" \
+  -H "Authorization: Bearer $GCOPY_TOKEN" | node -e '
+const fs = require("node:fs");
+const path = require("node:path");
+const { webcrypto: crypto } = require("node:crypto");
+(async () => {
+  const buf = fs.readFileSync(0);
+  const header = Buffer.from("47434f50595f45324501", "hex");
+  if (buf.length < 58 || !buf.subarray(0, 10).equals(header)) {
+    process.stdout.write(buf);
+    return;
+  }
+  const salt = buf.subarray(10, 26);
+  const iv = buf.subarray(26, 38);
+  const ct = buf.subarray(38);
+  const baseKey = await crypto.subtle.importKey("raw", Buffer.from(process.env.GCOPY_PASS), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" }, baseKey, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  const plain = Buffer.from(await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: header }, key, ct));
+  const metaLen = plain.readUInt32BE(0);
+  const meta = JSON.parse(plain.subarray(4, 4 + metaLen).toString("utf8"));
+  const data = plain.subarray(4 + metaLen);
+  if (meta.type === "file" && meta.fileName) {
+    const out = path.basename(meta.fileName);
+    fs.writeFileSync(out, data);
+    console.error(`Saved ${out} (${data.length} bytes)`);
+  } else {
+    process.stdout.write(data);
+  }
+})();
+'
+```
