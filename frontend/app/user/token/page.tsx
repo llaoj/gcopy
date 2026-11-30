@@ -15,6 +15,7 @@ import {
   EyeSlashIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import AuthCard from "@/components/auth-card";
@@ -24,6 +25,7 @@ import {
   parseKeyFromUrlHash,
 } from "@/lib/encryption-passphrase";
 import { parseLoginPayload } from "@/lib/login-payload";
+import { getScanLoginPath } from "@/lib/navigation";
 
 function PassphraseField({
   enabled,
@@ -149,6 +151,11 @@ function TokenLoginForm() {
     if (!enabled) {
       setInputPassphrase("");
       setRevealingPassphrase(false);
+      return;
+    }
+    if (!inputPassphrase && (generatedToken || tokenParam)) {
+      setInputPassphrase(generateEncryptionPassphrase());
+      setRevealingPassphrase(true);
     }
   };
 
@@ -338,6 +345,15 @@ function TokenLoginForm() {
                 {errorMessage && (
                   <p className="text-sm text-error">{errorMessage}</p>
                 )}
+
+                <div className="text-center pt-1">
+                  <Link
+                    href={getScanLoginPath()}
+                    className="link link-hover text-sm opacity-70 hover:opacity-100"
+                  >
+                    {t("scanQrButton")}
+                  </Link>
+                </div>
               </>
             ) : (
               <>
