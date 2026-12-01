@@ -24,7 +24,41 @@ docker run -d \
 
 Visit `https://<host>:3375`. The browser will warn about the self-signed certificate — proceed to continue.
 
-> You can also use a valid certificate or a reverse proxy for HTTPS. See [TLS Configuration](#tls-built-in-https) below.
+> You can also use a valid certificate or a reverse proxy for HTTPS. See [Automatic HTTPS with Caddy](#automatic-https-with-caddy), [Cloudflare Tunnel](#cloudflare-tunnel-no-public-ip-home-nas), or [TLS Configuration](#tls-built-in-https) below.
+
+## Automatic HTTPS with Caddy
+
+If you have a server with a public IP and a domain name, use [`deploy/docker-compose.caddy.yml`](https://github.com/llaoj/gcopy/blob/main/deploy/docker-compose.caddy.yml) to run GCopy behind Caddy with automatic Let's Encrypt HTTPS certificate issuance and renewal — no manual certificate setup or `Caddyfile` needed.
+
+1. Point your domain's DNS `A` / `AAAA` record (for example `copy.example.com`) to your server and open ports `80` and `443`.
+2. Download the Compose template, write your domain to `.env`, and start both containers:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/llaoj/gcopy/main/deploy/docker-compose.caddy.yml
+echo "GCOPY_DOMAIN=copy.example.com" > .env
+docker compose -f docker-compose.caddy.yml up -d
+```
+
+Visit `https://copy.example.com` — Caddy obtains a trusted HTTPS certificate automatically, so browser Clipboard API, camera QR scanning, and PWA installation work out of the box with no security warnings.
+
+## Cloudflare Tunnel (No Public IP / Home NAS)
+
+Ideal for home NAS devices (Synology, Unraid, TrueNAS), Raspberry Pi, or servers behind NAT with no public IP or open firewall ports. Cloudflare terminates HTTPS automatically and routes traffic over an outbound tunnel.
+
+1. In [Cloudflare Zero Trust](https://one.dash.cloudflare.com/), open **Networks > Tunnels** and click **Create a tunnel** (choose **Cloudflared**).
+2. Name the tunnel (e.g. `gcopy`) and copy the generated **Tunnel Token** (`eyJ...`).
+3. Under the tunnel's **Public Hostname** tab, add a hostname (e.g. `copy.example.com`) pointing to:
+   - **Service Type**: `HTTP`
+   - **URL**: `gcopy:3375`
+4. Download [`deploy/docker-compose.cloudflared.yml`](https://github.com/llaoj/gcopy/blob/main/deploy/docker-compose.cloudflared.yml), save your token to `.env`, and start the stack:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/llaoj/gcopy/main/deploy/docker-compose.cloudflared.yml
+echo "CLOUDFLARE_TUNNEL_TOKEN=eyJ..." > .env
+docker compose -f docker-compose.cloudflared.yml up -d
+```
+
+Visit `https://copy.example.com` from any device. No ports need to be exposed on your router, and you can optionally layer Cloudflare WAF rate limiting or Cloudflare Access on top of the hostname.
 
 ## Configuration
 

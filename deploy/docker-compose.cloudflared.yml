@@ -1,0 +1,32 @@
+# GCopy + Cloudflare Tunnel (No public IP, no open ports, automatic HTTPS)
+#
+# Prerequisites:
+#   1. Create a Tunnel in Cloudflare Zero Trust -> Networks -> Tunnels
+#   2. Copy the Tunnel Token into CLOUDFLARE_TUNNEL_TOKEN
+#   3. Add a Public Hostname (e.g. copy.example.com) pointing to:
+#        Service Type: HTTP
+#        URL:          gcopy:3375
+#
+# Usage:
+#   echo "CLOUDFLARE_TUNNEL_TOKEN=eyJ..." > .env
+#   docker compose -f docker-compose.cloudflared.yml up -d
+
+services:
+  gcopy:
+    image: llaoj/gcopy:latest
+    restart: unless-stopped
+    environment:
+      GCOPY_LISTEN: ":3375"
+      GCOPY_MAX_CONTENT_LENGTH: ${GCOPY_MAX_CONTENT_LENGTH:-10}
+      GCOPY_MAX_MEMORY: ${GCOPY_MAX_MEMORY:-512}
+    expose:
+      - "3375"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    depends_on:
+      - gcopy
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN from Cloudflare Zero Trust}

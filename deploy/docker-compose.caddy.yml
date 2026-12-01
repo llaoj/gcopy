@@ -1,0 +1,44 @@
+# GCopy + Caddy (Automatic HTTPS with Let's Encrypt)
+#
+# Prerequisites:
+#   - Point your domain's DNS A/AAAA record to this server's public IP
+#   - Open TCP 80 and TCP/UDP 443 in your firewall
+#
+# Usage:
+#   echo "GCOPY_DOMAIN=copy.example.com" > .env
+#   docker compose -f docker-compose.caddy.yml up -d
+
+services:
+  gcopy:
+    image: llaoj/gcopy:latest
+    restart: unless-stopped
+    environment:
+      GCOPY_LISTEN: ":3375"
+      GCOPY_MAX_CONTENT_LENGTH: ${GCOPY_MAX_CONTENT_LENGTH:-10}
+      GCOPY_MAX_MEMORY: ${GCOPY_MAX_MEMORY:-512}
+    expose:
+      - "3375"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - gcopy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    command:
+      - caddy
+      - reverse-proxy
+      - --from
+      - ${GCOPY_DOMAIN:?Set GCOPY_DOMAIN (e.g. copy.example.com)}
+      - --to
+      - http://gcopy:3375
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
