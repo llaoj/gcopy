@@ -1,8 +1,8 @@
-import { defineConfig } from "vitepress";
+import { withMermaid } from "vitepress-plugin-mermaid";
 
 const base = process.env.DOCS_BASE || "/";
 
-export default defineConfig({
+export default withMermaid({
   base,
   title: "GCopy",
   description:
