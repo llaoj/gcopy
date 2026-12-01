@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LockClosedIcon } from "@heroicons/react/16/solid";
 import { QRCodeSVG } from "qrcode.react";
 import useAuth from "@/lib/auth";
+import { loadAuthToken } from "@/lib/auth-token";
 import useEncryptionPassphrase from "@/hooks/useEncryptionPassphrase";
 import { buildKeyUrlHash } from "@/lib/encryption-passphrase";
 import { useRouter } from "next/navigation";
@@ -17,6 +18,7 @@ export default function Avatar() {
   const { isLoading, userId, logout } = useAuth();
   const encryptionPassphrase = useEncryptionPassphrase(userId);
   const encryptionEnabled = encryptionPassphrase.length > 0;
+  const hasLocalToken = Boolean(loadAuthToken());
 
   const showCopied = useCallback((target: "link" | "token") => {
     setCopied(target);
@@ -171,12 +173,20 @@ export default function Avatar() {
             </span>
           </button>
         </li>
-        <div className="my-1 border-t border-base-300" role="separator" />
-        <li>
-          <button type="button" disabled={loggingOut} onClick={handleLogout}>
-            {t("logout")}
-          </button>
-        </li>
+        {hasLocalToken && (
+          <>
+            <div className="my-1 border-t border-base-300" role="separator" />
+            <li>
+              <button
+                type="button"
+                disabled={loggingOut}
+                onClick={handleLogout}
+              >
+                {t("logout")}
+              </button>
+            </li>
+          </>
+        )}
       </ul>
     </div>
   );
