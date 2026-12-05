@@ -72,7 +72,7 @@
     "file": "文件",
     "syncFile": {
       "title": "同步文件",
-      "subTitle": "选择一个或多个文件; 多选时会打包成单个 .tar 归档文件.",
+      "subTitle": "选择文件; 多选时打包为单个 <code>.tar</code>.",
       "dragDropTip": "点击或拖拽文件到这里",
       "selectFileTip": "点击选择文件",
       "uploading": "正在上传...",
@@ -127,12 +127,12 @@
       "readQuickInputSuccess": "已读取快捷输入内容.",
       "pinLimit": "最多可以 Pin 10 条记录.",
       "specialClipboardPleasePaste": "未读到常规剪切板内容. 若刚复制了微信等特殊图片请按 Ctrl+V (Mac: Cmd+V) 粘贴; 若剪切板为空无需操作, 点击左侧按钮取消即可.",
-      "streamWaiting": "等待其他设备同步接收 {fileName} ({size} MiB), 请保持本页打开.",
+      "streamWaiting": "等待其他设备同步接收该文件 ({size} MiB), 请保持本页打开.",
       "streamStarted": "接收端已连接, 开始流式传输...",
       "streamPaused": "接收端连接中断, 等待继续下载...",
       "streamCanceled": "已取消文件传输.",
       "streamDownloadStarted": "大文件已由浏览器开始流式下载.",
-      "streamE2eeUnsupported": "超过 {limit} MiB 的大文件走在线流式直传, 暂不支持端到端加密. 请先在右上角 头像 > 端到端加密 中关闭加密.",
+      "streamE2eeWarning": "该文件超过 {limit} MiB 的内联上限，将通过实时流式传输，且不会进行端到端加密。",
       "streamReplaceConfirm": "{fileName} 正在传输中, 继续操作将中断当前传输, 是否继续?"
     }
   }

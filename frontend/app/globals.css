@@ -96,9 +96,11 @@ body {
   }
 }
 
-/* 历史列表：容器内自成 stacking context，并给首/尾行对齐圆角 */
+/* 历史列表：容器内自成 stacking context，并给首/尾行对齐圆角。
+   z-index 让整个列表（含下拉菜单）绘制在后续 Notice 的 opacity stacking context 之上。 */
 .history-list {
   isolation: isolate;
+  z-index: 10;
 }
 
 .history-list > [data-key]:first-child {

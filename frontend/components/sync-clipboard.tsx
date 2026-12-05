@@ -3,9 +3,9 @@
 import { useTranslations } from "next-intl";
 import History from "@/components/history";
 import LogBox from "@/components/log-box";
-import QuickInput from "@/components/quick-input";
+import QuickInput, { QuickInputHeader } from "@/components/quick-input";
 import SyncButton from "@/components/sync-button";
-import SyncFile from "@/components/sync-file";
+import SyncFile, { SyncFileHeader } from "@/components/sync-file";
 import SyncShortcut from "@/components/sync-shortcut";
 import useClipboardSync from "@/hooks/useClipboardSync";
 
@@ -48,7 +48,8 @@ export default function SyncClipboard() {
           <LogBox logs={logs} direction={syncDirection} />
         </div>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
+      <div className="flex flex-col md:grid md:grid-cols-2 md:grid-rows-[auto_1fr] md:grid-flow-col md:gap-x-3 md:gap-y-0">
+        <SyncFileHeader />
         <SyncFile
           fileName={syncedFileName}
           uploading={fileUploading}
@@ -57,6 +58,7 @@ export default function SyncClipboard() {
           onCancelTransfer={handleCancelTransfer}
           onFilesChange={handleFilesChange}
         />
+        <QuickInputHeader />
         <QuickInput value={quickText} onChange={setQuickText} />
       </div>
       <History addLog={addLog} onShare={shareHistoryItem} />

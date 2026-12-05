@@ -72,7 +72,7 @@
     "file": "FILE",
     "syncFile": {
       "title": "Sync file",
-      "subTitle": "Choose one or more files; multiple files are packed into a single .tar archive.",
+      "subTitle": "Choose files; multiple files are packed into one <code>.tar</code>.",
       "dragDropTip": "Click or drag a file here",
       "selectFileTip": "Click to choose a file",
       "uploading": "Uploading...",
@@ -127,12 +127,12 @@
       "readQuickInputSuccess": "Read the quick input text.",
       "pinLimit": "You can pin up to 10 items.",
       "specialClipboardPleasePaste": "Nothing readable on the clipboard. If you copied a special image (e.g. WeChat), press Ctrl+V (Mac: Cmd+V) to paste it; otherwise click Cancel.",
-      "streamWaiting": "Waiting for another device to receive {fileName} ({size} MiB). Keep this page open.",
+      "streamWaiting": "Waiting for another device to receive this file ({size} MiB). Keep this page open.",
       "streamStarted": "Receiver connected, streaming file...",
       "streamPaused": "Receiver disconnected, waiting to resume...",
       "streamCanceled": "File transfer canceled.",
       "streamDownloadStarted": "Large file download started in browser.",
-      "streamE2eeUnsupported": "Files over {limit} MiB use live streaming and do not support end-to-end encryption yet. Turn off encryption under Avatar > Encryption first.",
+      "streamE2eeWarning": "This file exceeds the {limit} MiB inline limit, so it will be streamed live without end-to-end encryption.",
       "streamReplaceConfirm": "{fileName} is currently transferring. Continuing will interrupt it. Continue?"
     }
   }

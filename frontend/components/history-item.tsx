@@ -1,4 +1,5 @@
 import { memo, useCallback, useRef, useState } from "react";
+import { DocumentIcon } from "@heroicons/react/24/outline";
 import { EllipsisHorizontalIcon } from "@heroicons/react/24/solid";
 import { useTranslations } from "next-intl";
 import HistoryItemScreenshot from "@/components/history-item-screenshot";
@@ -193,8 +194,14 @@ const HistoryItem = memo(function HistoryItem({
           )}
           {item.type === "screenshot" && <HistoryItemScreenshot item={item} />}
           {item.type === "file" && (
-            <span className="w-full min-w-0 line-clamp-1 opacity-70 break-all">
-              {`[${t("file")}]${safeDecodeURIComponent(item.fileName)}`}
+            <span className="flex w-full min-w-0 items-center gap-1.5 opacity-70">
+              <DocumentIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span
+                className="min-w-0 truncate"
+                title={safeDecodeURIComponent(item.fileName)}
+              >
+                {safeDecodeURIComponent(item.fileName)}
+              </span>
             </span>
           )}
         </span>

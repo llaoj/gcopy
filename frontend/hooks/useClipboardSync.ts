@@ -514,7 +514,24 @@ export default function useClipboardSync() {
 
   const handleSync = useCallback(async () => {
     try {
-      if (!(await ensureLoggedIn())) {
+      if (!loggedIn) {
+        await ensureLoggedIn();
+        return;
+      }
+
+      // Start a pending stream download inside the original click/Enter
+      // gesture. Chrome blocks programmatic downloads that happen after async
+      // work when "Ask where to save..." is disabled.
+      const { index: streamIndex } = loadClipboardCursor(userId);
+      if (
+        latestEvent &&
+        latestEvent.stream &&
+        latestEvent.index > 0 &&
+        latestEvent.index !== streamIndex &&
+        getActiveStreamIndex() !== latestEvent.index
+      ) {
+        resetLog();
+        downloadRemoteStream(latestEvent.index, latestEvent.clientName);
         return;
       }
 
@@ -562,19 +579,6 @@ export default function useClipboardSync() {
         return;
       }
 
-      const { index: localIndex } = loadClipboardCursor(userId);
-      if (
-        latestEvent &&
-        latestEvent.stream &&
-        latestEvent.index > 0 &&
-        latestEvent.index !== localIndex &&
-        getActiveStreamIndex() !== latestEvent.index
-      ) {
-        resetLog();
-        downloadRemoteStream(latestEvent.index, latestEvent.clientName);
-        return;
-      }
-
       setSyncDirection("pending");
       await pullClipboard();
       if (!promptRef.current) {
@@ -593,6 +597,7 @@ export default function useClipboardSync() {
     getActiveStreamIndex,
     handlePermissionDenied,
     latestEvent,
+    loggedIn,
     pendingClipboard,
     prompt,
     promptRef,

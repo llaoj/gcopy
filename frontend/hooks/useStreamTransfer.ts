@@ -102,14 +102,6 @@ export default function useStreamTransfer({
 
   const startStreamOffer = useCallback(
     async (file: File, maxInlineMB: number): Promise<boolean> => {
-      if (loadEncryptionPassphrase(userId).length > 0) {
-        addLog({
-          message: t("logs.streamE2eeUnsupported", { limit: maxInlineMB }),
-          level: LogLevel.Error,
-        });
-        return false;
-      }
-
       clearActiveStream();
       const { status, index } = await registerStreamClipboard({
         fileName: file.name,
@@ -131,6 +123,13 @@ export default function useStreamTransfer({
         return false;
       }
 
+      if (loadEncryptionPassphrase(userId).length > 0) {
+        addLog({
+          message: t("logs.streamE2eeWarning", { limit: maxInlineMB }),
+          level: LogLevel.Warn,
+        });
+      }
+
       const { blobId: lastBlobId } = loadClipboardCursor(userId);
       saveClipboardCursor(userId, { index, blobId: lastBlobId });
       onCursorUpdated();
@@ -144,7 +143,6 @@ export default function useStreamTransfer({
       onSetFileName(file.name);
       addLog({
         message: t("logs.streamWaiting", {
-          fileName: file.name,
           size: (file.size / (1024 * 1024)).toFixed(2),
         }),
         level: LogLevel.Success,
