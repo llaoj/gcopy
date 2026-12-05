@@ -1,3 +1,5 @@
+"use client";
+
 import useSWR, { useSWRConfig } from "swr";
 import {
   clearAuthToken,
@@ -55,9 +57,9 @@ async function fetcher<JSON>(url: string): Promise<JSON> {
 export default function useAuth() {
   const { data, isLoading } = useSWR(userApiRoute, fetcher<User>, {
     fallbackData: defaultUser,
-    revalidateOnFocus: false, // Reduce unnecessary revalidation on iOS Safari
-    revalidateOnReconnect: false, // Reduce network requests
-    shouldRetryOnError: false, // Don't retry on iOS Safari network blocks
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    shouldRetryOnError: false,
   });
   const userId = data.userId;
   const loggedIn = data.loggedIn;

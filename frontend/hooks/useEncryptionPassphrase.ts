@@ -1,10 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  ENCRYPTION_PASSPHRASE_CHANGE_EVENT,
-  loadEncryptionPassphrase,
-} from "@/lib/encryption-passphrase";
+import { loadEncryptionPassphrase } from "@/lib/encryption-passphrase";
 
 export default function useEncryptionPassphrase(userId?: string): string {
   const [passphrase, setPassphrase] = useState<string>(() =>
@@ -17,19 +14,12 @@ export default function useEncryptionPassphrase(userId?: string): string {
       return;
     }
 
-    const handleRefresh = () => {
+    const handleStorage = () => {
       setPassphrase(loadEncryptionPassphrase(userId));
     };
 
-    window.addEventListener(ENCRYPTION_PASSPHRASE_CHANGE_EVENT, handleRefresh);
-    window.addEventListener("storage", handleRefresh);
-    return () => {
-      window.removeEventListener(
-        ENCRYPTION_PASSPHRASE_CHANGE_EVENT,
-        handleRefresh,
-      );
-      window.removeEventListener("storage", handleRefresh);
-    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
   }, [userId]);
 
   return passphrase;

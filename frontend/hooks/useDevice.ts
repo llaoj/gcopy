@@ -1,22 +1,17 @@
-import { useEffect, useState } from "react";
+"use client";
 
-export function useDevice() {
-  const [device, setDevice] = useState({
-    isDesktop: false,
-    isMacOs: false,
-    isSafari: false,
-    isMobile: false,
-  });
+import { useEffect, useState } from "react";
+import {
+  ClientDevice,
+  getClientDevice,
+  SSR_DEFAULT_DEVICE,
+} from "@/lib/device";
+
+export function useDevice(): ClientDevice {
+  const [device, setDevice] = useState<ClientDevice>(SSR_DEFAULT_DEVICE);
 
   useEffect(() => {
-    import("react-device-detect").then((m) => {
-      setDevice({
-        isDesktop: m.isDesktop,
-        isMacOs: m.isMacOs,
-        isSafari: m.isSafari,
-        isMobile: m.isMobile,
-      });
-    });
+    setDevice(getClientDevice());
   }, []);
 
   return device;

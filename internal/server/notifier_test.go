@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -67,7 +68,7 @@ func TestClipboardEventsSSEStream(t *testing.T) {
 	s := &Server{
 		wall:     NewWall(logger, 0),
 		notifier: NewNotifier(),
-		config:   &config.Config{MaxContentLength: 1},
+		config:   &config.Config{InlineContentLimitMB: 1},
 		log:      logger,
 	}
 
@@ -191,8 +192,13 @@ func (r *pipeReader) Read(p []byte) (int, error) {
 		select {
 		case chunk := <-r.ch:
 			r.buf = chunk
-		case <-r.closed:
-			return 0, context.Canceled
+		default:
+			select {
+			case chunk := <-r.ch:
+				r.buf = chunk
+			case <-r.closed:
+				return 0, io.EOF
+			}
 		}
 	}
 	n := copy(p, r.buf)

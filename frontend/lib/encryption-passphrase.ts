@@ -8,8 +8,6 @@ const PASSPHRASE_CHARSET =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 const DEFAULT_GENERATED_LENGTH = 8;
 
-export const ENCRYPTION_PASSPHRASE_CHANGE_EVENT = "gcopy:e2ee-change";
-
 export function generateEncryptionPassphrase(
   length = DEFAULT_GENERATED_LENGTH,
 ): string {
@@ -28,20 +26,6 @@ export function generateEncryptionPassphrase(
   }
 
   return chars.join("");
-}
-
-function notifyPassphraseChange(): void {
-  if (
-    typeof window === "undefined" ||
-    typeof window.dispatchEvent !== "function"
-  ) {
-    return;
-  }
-  try {
-    window.dispatchEvent(new Event(ENCRYPTION_PASSPHRASE_CHANGE_EVENT));
-  } catch {
-    // Ignore environments without DOM Event constructor support.
-  }
 }
 
 export function loadEncryptionPassphrase(userId?: string): string {
@@ -71,7 +55,6 @@ export function saveEncryptionPassphrase(
   } catch {
     // Ignore quota / private-mode storage failures.
   }
-  notifyPassphraseChange();
 }
 
 export function clearEncryptionPassphrase(userId?: string): void {
@@ -83,7 +66,6 @@ export function clearEncryptionPassphrase(userId?: string): void {
   } catch {
     // Ignore storage failures.
   }
-  notifyPassphraseChange();
 }
 
 function encodeBase64Url(input: string): string {

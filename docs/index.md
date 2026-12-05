@@ -22,7 +22,7 @@ hero:
 features:
   - icon: 📋
     title: Text, Screenshots & Multi-File
-    details: Sync plain text, direct clipboard screenshots (including special formats like WeChat images), and single or multiple files (automatically zipped).
+    details: Sync plain text, direct clipboard screenshots (including special formats like WeChat images), and single or multiple files (packed into a single .tar archive without re-compression).
   - icon: 🌐
     title: Works Across Isolated Networks
     details: Unlike AirDrop or LocalSend, devices do not need to be on the same Wi-Fi or LAN. Ideal for corporate VLANs, VPNs, and remote machines.

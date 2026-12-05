@@ -43,14 +43,14 @@ func EnvOr[T any](name string, fallback T) T {
 }
 
 func (c *Config) Validate() error {
-	if c.MaxContentLength <= 0 {
-		return errors.New("max-content-length must be positive")
+	if c.InlineContentLimitMB <= 0 {
+		return errors.New("inline-content-limit-mb must be positive")
 	}
 	if c.MaxMemory < 0 {
 		return errors.New("max-memory cannot be negative")
 	}
-	if c.MaxMemory > 0 && c.MaxMemory < c.MaxContentLength {
-		return errors.New("max-memory must be greater than or equal to max-content-length (or 0 for unlimited)")
+	if c.MaxMemory > 0 && c.MaxMemory < c.InlineContentLimitMB {
+		return errors.New("max-memory must be greater than or equal to inline-content-limit-mb (or 0 for unlimited)")
 	}
 	return nil
 }
@@ -67,7 +67,7 @@ func Get() *Config {
 	tlsCertFile := flag.String("tls-cert-file", EnvOr("tls-cert-file", ""), "Path to TLS certificate file")
 	tlsKeyFile := flag.String("tls-key-file", EnvOr("tls-key-file", ""), "Path to TLS key file")
 
-	maxContentLength := flag.Int("max-content-length", EnvOr("max-content-length", 10), "The max synchronized content length, unit: MiB.")
+	inlineContentLimitMB := flag.Int("inline-content-limit-mb", EnvOr("inline-content-limit-mb", 10), "The inline synchronized content limit, unit: MiB. Larger files are streamed.")
 	maxMemory := flag.Int("max-memory", EnvOr("max-memory", 512), "Total memory cap for in-memory clipboards (LRU eviction), unit: MiB (0 = unlimited).")
 
 	flag.Parse()
@@ -78,12 +78,12 @@ func Get() *Config {
 	}
 
 	candidate := &Config{
-		Debug:            *debug,
-		Listen:           *listen,
-		TLSCertFile:      *tlsCertFile,
-		TLSKeyFile:       *tlsKeyFile,
-		MaxContentLength: *maxContentLength,
-		MaxMemory:        *maxMemory,
+		Debug:                *debug,
+		Listen:               *listen,
+		TLSCertFile:          *tlsCertFile,
+		TLSKeyFile:           *tlsKeyFile,
+		InlineContentLimitMB: *inlineContentLimitMB,
+		MaxMemory:            *maxMemory,
 	}
 	if err := candidate.Validate(); err != nil {
 		log.Fatal(err)

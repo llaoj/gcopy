@@ -16,4 +16,7 @@ type Clipboard struct {
 	// The client where the clipboard data from, format: <os-name> <browser-name>
 	ClientName string
 	MIMEType   string
+	// Total file byte length and live relay state when streaming a large file (Data is nil).
+	FileSize int64
+	Stream   *ClipboardStream
 }

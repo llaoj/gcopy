@@ -89,7 +89,7 @@ GCopy 以 HTTP 启动，由反向代理（Nginx、Caddy 等）处理 TLS：
 | `-listen` | `GCOPY_LISTEN` | `:3375` | 监听地址 |
 | `-tls-cert-file` | `GCOPY_TLS_CERT_FILE` | - | TLS 证书文件 |
 | `-tls-key-file` | `GCOPY_TLS_KEY_FILE` | - | TLS 密钥文件 |
-| `-max-content-length` | `GCOPY_MAX_CONTENT_LENGTH` | `10` | 最大剪切板大小（MiB） |
+| `-inline-content-limit-mb` | `GCOPY_INLINE_CONTENT_LIMIT_MB` | `10` | 内联剪切板大小上限（MiB），超过后自动流式传输 |
 | `-max-memory` | `GCOPY_MAX_MEMORY` | `512` | 全局内存上限（LRU 自动淘汰，MiB，`0` 为不限） |
 | `-debug` | `GCOPY_DEBUG` | `false` | 调试模式 |
 | `-version` | - | `false` | 打印版本 |

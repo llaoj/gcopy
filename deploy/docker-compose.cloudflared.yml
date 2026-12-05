@@ -17,7 +17,7 @@ services:
     restart: unless-stopped
     environment:
       GCOPY_LISTEN: ":3375"
-      GCOPY_MAX_CONTENT_LENGTH: ${GCOPY_MAX_CONTENT_LENGTH:-10}
+      GCOPY_INLINE_CONTENT_LIMIT_MB: ${GCOPY_INLINE_CONTENT_LIMIT_MB:-10}
       GCOPY_MAX_MEMORY: ${GCOPY_MAX_MEMORY:-512}
     expose:
       - "3375"

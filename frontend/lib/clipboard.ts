@@ -20,16 +20,6 @@ export function isClipboardType(
   return value === "text" || value === "screenshot" || value === "file";
 }
 
-// All browsers on iOS (Safari, Chrome, Edge, etc.) use Apple WebKit, which
-// drops transient user activation across async network boundaries and does not
-// support `navigator.permissions.query({ name: "clipboard-read" })`.
-export function usesWebKitClipboardGesture(
-  isIOSDevice: boolean,
-  currentBrowserName: string,
-): boolean {
-  return isIOSDevice || currentBrowserName.includes("Safari");
-}
-
 export interface Clipboard {
   index: number;
   data: Blob;
@@ -140,14 +130,122 @@ export async function clipboardRead() {
   }
 }
 
-export async function hashBlob(blob: Blob): Promise<string> {
-  const uint8Array = new Uint8Array(await blob.arrayBuffer());
-  const hashBuffer = await crypto.subtle.digest("SHA-256", uint8Array);
+async function digestHexPrefix(bytes: Uint8Array): Promise<string> {
+  const hashBuffer = await crypto.subtle.digest("SHA-256", bytes);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   return hashArray
     .map((h) => h.toString(16).padStart(2, "0"))
     .join("")
     .substring(0, 16);
+}
+
+// Hash decoded RGBA pixels plus dimensions so PNG container re-encoding by OS
+// clipboards (zlib level, filter bytes, metadata chunks) does not change the
+// fingerprint. Fully transparent pixels have RGB zeroed to stay invariant under
+// premultiplied-alpha roundtrips.
+export async function hashImagePixels(
+  width: number,
+  height: number,
+  pixels: Uint8ClampedArray,
+): Promise<string> {
+  const payload = new Uint8Array(8 + pixels.length);
+  const view = new DataView(payload.buffer);
+  view.setUint32(0, width, false);
+  view.setUint32(4, height, false);
+
+  for (let i = 0; i < pixels.length; i += 4) {
+    const alpha = pixels[i + 3];
+    if (alpha === 0) {
+      payload[8 + i] = 0;
+      payload[8 + i + 1] = 0;
+      payload[8 + i + 2] = 0;
+      payload[8 + i + 3] = 0;
+    } else {
+      payload[8 + i] = pixels[i];
+      payload[8 + i + 1] = pixels[i + 1];
+      payload[8 + i + 2] = pixels[i + 2];
+      payload[8 + i + 3] = alpha;
+    }
+  }
+
+  return digestHexPrefix(payload);
+}
+
+async function decodeImagePixels(
+  blob: Blob,
+): Promise<{ width: number; height: number; data: Uint8ClampedArray } | null> {
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  if (typeof createImageBitmap === "function") {
+    let bitmap: ImageBitmap | null = null;
+    try {
+      bitmap = await createImageBitmap(blob);
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        return null;
+      }
+      ctx.drawImage(bitmap, 0, 0);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      return {
+        width: imageData.width,
+        height: imageData.height,
+        data: imageData.data,
+      };
+    } catch {
+      return null;
+    } finally {
+      bitmap?.close();
+    }
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(null);
+        return;
+      }
+      ctx.drawImage(img, 0, 0);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      resolve({
+        width: imageData.width,
+        height: imageData.height,
+        data: imageData.data,
+      });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(null);
+    };
+    img.src = url;
+  });
+}
+
+export async function hashBlob(blob: Blob): Promise<string> {
+  if (blob.type.startsWith("text/")) {
+    const normalized = (await blob.text()).replace(/\r\n?/g, "\n");
+    return digestHexPrefix(new TextEncoder().encode(normalized));
+  }
+
+  if (blob.type.startsWith("image/")) {
+    const decoded = await decodeImagePixels(blob);
+    if (decoded) {
+      return hashImagePixels(decoded.width, decoded.height, decoded.data);
+    }
+  }
+
+  return digestHexPrefix(new Uint8Array(await blob.arrayBuffer()));
 }
 
 export function toTextBlob(blob: Blob) {
@@ -209,4 +307,18 @@ export function isValidURL(str: string): boolean {
   } catch (_) {
     return false;
   }
+}
+
+export async function normalizeClipboardBlob(
+  blob: Blob,
+): Promise<{ type: "text" | "screenshot"; blob: Blob } | null> {
+  if (blob.type.startsWith("image/")) {
+    const pngBlob = blob.type === "image/png" ? blob : await toPngBlob(blob);
+    return { type: "screenshot", blob: pngBlob };
+  }
+  if (blob.type.startsWith("text/")) {
+    const textBlob = await toTextBlob(blob);
+    return { type: "text", blob: textBlob };
+  }
+  return null;
 }

@@ -97,7 +97,7 @@ func TestBearerTokenCurlPushAndPull(t *testing.T) {
 	logger := newSilentLogger()
 	s := &Server{
 		wall:   NewWall(logger, 0),
-		config: &config.Config{MaxContentLength: 1},
+		config: &config.Config{InlineContentLimitMB: 1},
 		log:    logger,
 	}
 
@@ -184,7 +184,7 @@ func TestBearerTokenCurlPushAndPull(t *testing.T) {
 
 func TestSystemInfoHandler(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	s := &Server{config: &config.Config{MaxContentLength: 25}}
+	s := &Server{config: &config.Config{InlineContentLimitMB: 25}}
 	router := gin.New()
 	router.GET("/api/v1/systeminfo", s.getSystemInfoHandler)
 
@@ -194,13 +194,13 @@ func TestSystemInfoHandler(t *testing.T) {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
 	var info struct {
-		Time             string `json:"time"`
-		MaxContentLength int    `json:"maxContentLength"`
+		Time                 string `json:"time"`
+		InlineContentLimitMB int    `json:"inlineContentLimitMB"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &info); err != nil {
 		t.Fatalf("decode systeminfo: %v", err)
 	}
-	if info.MaxContentLength != 25 || info.Time == "" {
+	if info.InlineContentLimitMB != 25 || info.Time == "" {
 		t.Fatalf("unexpected systeminfo: %+v", info)
 	}
 }
@@ -211,7 +211,7 @@ func TestClipboardEdgeCasesAndConcurrency(t *testing.T) {
 	s := &Server{
 		wall:     NewWall(logger, 0),
 		notifier: NewNotifier(),
-		config:   &config.Config{MaxContentLength: 1}, // 1 MiB cap
+		config:   &config.Config{InlineContentLimitMB: 1}, // 1 MiB cap
 		log:      logger,
 	}
 
@@ -249,8 +249,18 @@ func TestClipboardEdgeCasesAndConcurrency(t *testing.T) {
 		t.Fatalf("missing X-FileName status = %d, want 400", recMissingFileName.Code)
 	}
 
-	// 3. Reject payload exceeding MaxContentLength (1 MiB) with 413.
-	oversized := bytes.Repeat([]byte("a"), 1024*1024+1)
+	// 3. Accept payloads that only exceed InlineContentLimitMB (1 MiB) by the
+	// encryption envelope allowance, then reject anything beyond it with 413.
+	withEnvelope := bytes.Repeat([]byte("a"), 1024*1024+maxEnvelopeOverheadBytes)
+	recWithEnvelope := httptest.NewRecorder()
+	reqWithEnvelope := httptest.NewRequest(http.MethodPost, "/api/v1/clipboard", bytes.NewReader(withEnvelope))
+	reqWithEnvelope.Header.Set("Authorization", "Bearer G8K2P9X4")
+	router.ServeHTTP(recWithEnvelope, reqWithEnvelope)
+	if recWithEnvelope.Code != http.StatusOK {
+		t.Fatalf("envelope-overhead payload status = %d, want 200", recWithEnvelope.Code)
+	}
+
+	oversized := bytes.Repeat([]byte("a"), 1024*1024+maxEnvelopeOverheadBytes+1)
 	recTooLarge := httptest.NewRecorder()
 	reqTooLarge := httptest.NewRequest(http.MethodPost, "/api/v1/clipboard", bytes.NewReader(oversized))
 	reqTooLarge.Header.Set("Authorization", "Bearer G8K2P9X4")
@@ -343,7 +353,7 @@ func TestClipboardIndexNeverCollidesAcrossServerRestartOrExpiry(t *testing.T) {
 		srv := &Server{
 			wall:     NewWall(logger, 0),
 			notifier: NewNotifier(),
-			config:   &config.Config{MaxContentLength: 1},
+			config:   &config.Config{InlineContentLimitMB: 1},
 			log:      logger,
 		}
 		r := gin.New()

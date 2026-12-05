@@ -10,26 +10,35 @@ export interface ClipboardEvent {
   index: number;
   type?: ClipboardType;
   clientName?: string;
+  stream?: boolean;
+  pullOffset?: number;
 }
 
 const INITIAL_RECONNECT_DELAY_MS = 1000;
 const MAX_RECONNECT_DELAY_MS = 30000;
 
 // Listen to `/api/v1/clipboard/events` (SSE over fetch so Authorization Bearer
-// headers are sent cleanly) while the tab is visible; abort the stream when
-// hidden so background tabs hold zero server connections.
+// headers are sent cleanly) while the tab is visible (or hosting an active
+// large-file stream via `keepAlive`); abort the stream when hidden otherwise so
+// idle background tabs hold zero server connections.
 export default function useClipboardEvents({
   userId,
   enabled,
   paused,
+  keepAlive = false,
+  onEvent,
 }: {
   userId?: string;
   enabled: boolean;
   paused: boolean;
+  keepAlive?: boolean;
+  onEvent?: (event: ClipboardEvent) => void;
 }) {
   const [hasNew, setHasNew] = useState(false);
   const [latestEvent, setLatestEvent] = useState<ClipboardEvent | null>(null);
   const latestIndexRef = useRef<number>(0);
+  const onEventRef = useRef(onEvent);
+  onEventRef.current = onEvent;
 
   const recomputeHasNew = useCallback(
     (remoteIndex: number) => {
@@ -54,11 +63,14 @@ export default function useClipboardEvents({
         prev &&
         prev.index === event.index &&
         prev.type === event.type &&
-        prev.clientName === event.clientName
+        prev.clientName === event.clientName &&
+        prev.stream === event.stream &&
+        prev.pullOffset === event.pullOffset
           ? prev
           : event,
       );
       recomputeHasNew(event.index);
+      onEventRef.current?.(event);
     },
     [recomputeHasNew],
   );
@@ -106,8 +118,12 @@ export default function useClipboardEvents({
       }
     }
 
+    function canConnect() {
+      return keepAlive || document.visibilityState === "visible";
+    }
+
     function scheduleReconnect() {
-      if (disposed || document.visibilityState !== "visible") {
+      if (disposed || !canConnect()) {
         return;
       }
       clearReconnectTimer();
@@ -120,7 +136,7 @@ export default function useClipboardEvents({
     }
 
     async function connect() {
-      if (disposed || document.visibilityState !== "visible" || controller) {
+      if (disposed || !canConnect() || controller) {
         return;
       }
       clearReconnectTimer();
@@ -169,13 +185,13 @@ export default function useClipboardEvents({
       if (document.visibilityState === "visible") {
         reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
         void connect();
-      } else {
+      } else if (!keepAlive) {
         close();
       }
     }
 
     function handleReconnect() {
-      if (document.visibilityState === "visible") {
+      if (canConnect()) {
         reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
         void connect();
       }
@@ -194,7 +210,11 @@ export default function useClipboardEvents({
       window.removeEventListener("online", handleReconnect);
       window.removeEventListener("pageshow", handleReconnect);
     };
-  }, [enabled, paused, userId, applyEvent]);
+  }, [enabled, paused, keepAlive, userId, applyEvent]);
 
-  return { hasNew, latestEvent };
+  const refreshHasNew = useCallback(() => {
+    recomputeHasNew(latestIndexRef.current);
+  }, [recomputeHasNew]);
+
+  return { hasNew, latestEvent, refreshHasNew };
 }

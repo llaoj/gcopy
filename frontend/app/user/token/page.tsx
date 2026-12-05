@@ -1,24 +1,19 @@
 "use client";
 
 import {
-  Suspense,
   ClipboardEvent,
   FormEvent,
+  Suspense,
   useEffect,
   useState,
 } from "react";
-import {
-  ArrowPathIcon,
-  CheckIcon,
-  DocumentDuplicateIcon,
-  EyeIcon,
-  EyeSlashIcon,
-  XMarkIcon,
-} from "@heroicons/react/24/outline";
+import { CheckIcon, DocumentDuplicateIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import AuthCard from "@/components/auth-card";
+import PassphraseField from "@/components/passphrase-field";
+import { useTransientValue } from "@/hooks/useTransientValue";
 import {
   generateEncryptionPassphrase,
   loadEncryptionPassphrase,
@@ -26,89 +21,7 @@ import {
 } from "@/lib/encryption-passphrase";
 import { parseLoginPayload } from "@/lib/login-payload";
 import { getScanLoginPath } from "@/lib/navigation";
-
-function PassphraseField({
-  enabled,
-  value,
-  revealing,
-  onToggleEnabled,
-  onChange,
-  onToggleReveal,
-  onRegenerate,
-}: {
-  enabled: boolean;
-  value: string;
-  revealing: boolean;
-  onToggleEnabled: (next: boolean) => void;
-  onChange: (next: string) => void;
-  onToggleReveal: () => void;
-  onRegenerate: () => void;
-}) {
-  const t = useTranslations("TokenLogin");
-
-  return (
-    <div className="flex flex-col gap-2">
-      <label className="flex items-center gap-2 cursor-pointer self-start select-none">
-        <input
-          type="checkbox"
-          className="checkbox checkbox-sm checkbox-primary"
-          checked={enabled}
-          onChange={(event) => onToggleEnabled(event.target.checked)}
-        />
-        <span className="text-sm opacity-80">{t("passphraseLabel")}</span>
-      </label>
-      {enabled && (
-        <div className="flex flex-col gap-1.5">
-          <div className="join w-full">
-            <div className="relative flex-1 min-w-0 join-item">
-              <input
-                type={revealing ? "text" : "password"}
-                className="input input-bordered w-full rounded-r-none pr-9 text-base md:text-sm font-mono placeholder:font-sans placeholder:text-sm focus:z-10 focus:outline-offset-0"
-                placeholder={t("passphrasePlaceholder")}
-                value={value}
-                onChange={(event) => onChange(event.target.value)}
-              />
-              {value && (
-                <button
-                  type="button"
-                  title={t("clearPassphrase")}
-                  aria-label={t("clearPassphrase")}
-                  className="btn btn-ghost btn-circle btn-xs absolute right-2 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100"
-                  onClick={() => onChange("")}
-                >
-                  <XMarkIcon className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-            <button
-              type="button"
-              className="btn join-item w-12 px-0 border border-base-content/20 bg-base-100 hover:bg-base-200 hover:border-base-content/30"
-              title={revealing ? t("hidePassphrase") : t("showPassphrase")}
-              aria-label={revealing ? t("hidePassphrase") : t("showPassphrase")}
-              onClick={onToggleReveal}
-            >
-              {revealing ? (
-                <EyeSlashIcon className="h-4 w-4" />
-              ) : (
-                <EyeIcon className="h-4 w-4" />
-              )}
-            </button>
-            <button
-              type="button"
-              className="btn join-item w-12 px-0 border border-base-content/20 bg-base-100 hover:bg-base-200 hover:border-base-content/30"
-              title={t("regeneratePassphrase")}
-              aria-label={t("regeneratePassphrase")}
-              onClick={onRegenerate}
-            >
-              <ArrowPathIcon className="h-4 w-4" />
-            </button>
-          </div>
-          <p className="text-xs opacity-60">{t("passphraseHint")}</p>
-        </div>
-      )}
-    </div>
-  );
-}
+import { generateAuthToken } from "@/lib/token-api";
 
 function TokenLoginForm() {
   const searchParams = useSearchParams();
@@ -121,7 +34,7 @@ function TokenLoginForm() {
   const [inputPassphrase, setInputPassphrase] = useState<string>("");
   const [revealingPassphrase, setRevealingPassphrase] =
     useState<boolean>(false);
-  const [copied, setCopied] = useState<boolean>(false);
+  const [copiedTarget, showCopied] = useTransientValue<"token">(2000);
   const t = useTranslations("TokenLogin");
   const router = useRouter();
 
@@ -145,6 +58,12 @@ function TokenLoginForm() {
       setInputToken(tokenParam);
     }
   }, [tokenParam]);
+
+  const resetPassphraseState = () => {
+    setEncryptionEnabled(false);
+    setInputPassphrase("");
+    setRevealingPassphrase(false);
+  };
 
   const handleToggleEncryption = (enabled: boolean) => {
     setEncryptionEnabled(enabled);
@@ -185,22 +104,17 @@ function TokenLoginForm() {
 
   const handleBack = () => {
     if (tokenParam) {
-      router.push(`/`);
+      router.push("/");
       return;
     }
     if (showVerifyForm) {
       setShowVerifyForm(false);
-      setEncryptionEnabled(false);
-      setInputPassphrase("");
-      setRevealingPassphrase(false);
+      resetPassphraseState();
     } else if (generatedToken) {
       setGeneratedToken("");
-      setEncryptionEnabled(false);
-      setInputPassphrase("");
-      setRevealingPassphrase(false);
-      setCopied(false);
+      resetPassphraseState();
     } else {
-      router.push(`/`);
+      router.push("/");
     }
   };
 
@@ -211,30 +125,15 @@ function TokenLoginForm() {
           setGenerating(true);
           setErrorMessage("");
 
-          try {
-            const response = await fetch("/api/v1/user/token/generate", {
-              headers: {
-                accept: "application/json",
-                "content-type": "application/json",
-              },
-              method: "POST",
-            });
-
-            if (response.status == 200) {
-              const data = await response.json();
-              setGeneratedToken(data.userId);
-              setEncryptionEnabled(false);
-              setInputPassphrase("");
-              setRevealingPassphrase(false);
-              setGenerating(false);
-              return;
-            }
-          } catch {
-            // Fall through to error message below
+          const token = await generateAuthToken();
+          setGenerating(false);
+          if (!token) {
+            setErrorMessage(t("generateFailed"));
+            return;
           }
 
-          setErrorMessage(t("generateFailed"));
-          setGenerating(false);
+          setGeneratedToken(token);
+          resetPassphraseState();
         };
 
         const submitWithValidation = async (
@@ -257,6 +156,27 @@ function TokenLoginForm() {
           await submitWithValidation(inputToken);
         };
 
+        const passphraseField = (
+          <PassphraseField
+            enabled={encryptionEnabled}
+            value={inputPassphrase}
+            revealing={revealingPassphrase}
+            onToggleEnabled={(enabled) => {
+              handleToggleEncryption(enabled);
+              setErrorMessage("");
+            }}
+            onChange={(next) => {
+              setInputPassphrase(next);
+              if (errorMessage) setErrorMessage("");
+            }}
+            onToggleReveal={() => setRevealingPassphrase((prev) => !prev)}
+            onRegenerate={() => {
+              handleRegeneratePassphrase();
+              setErrorMessage("");
+            }}
+          />
+        );
+
         if (showVerifyForm) {
           return (
             <form onSubmit={handleVerifySubmit} className="flex flex-col gap-4">
@@ -278,24 +198,7 @@ function TokenLoginForm() {
                 <p className="text-xs opacity-60">{t("caseSensitive")}</p>
               </div>
 
-              <PassphraseField
-                enabled={encryptionEnabled}
-                value={inputPassphrase}
-                revealing={revealingPassphrase}
-                onToggleEnabled={(enabled) => {
-                  handleToggleEncryption(enabled);
-                  setErrorMessage("");
-                }}
-                onChange={(next) => {
-                  setInputPassphrase(next);
-                  if (errorMessage) setErrorMessage("");
-                }}
-                onToggleReveal={() => setRevealingPassphrase((prev) => !prev)}
-                onRegenerate={() => {
-                  handleRegeneratePassphrase();
-                  setErrorMessage("");
-                }}
-              />
+              {passphraseField}
 
               {errorMessage && (
                 <p className="text-sm text-error">{errorMessage}</p>
@@ -370,12 +273,11 @@ function TokenLoginForm() {
                       type="button"
                       className="btn btn-lg join-item w-16 px-0 border border-base-content/20 bg-base-100 hover:bg-base-200 hover:border-base-content/30"
                       onClick={() => {
-                        navigator.clipboard.writeText(generatedToken);
-                        setCopied(true);
-                        setTimeout(() => setCopied(false), 2000);
+                        void navigator.clipboard.writeText(generatedToken);
+                        showCopied("token");
                       }}
                     >
-                      {copied ? (
+                      {copiedTarget === "token" ? (
                         <CheckIcon className="h-6 w-6 text-success" />
                       ) : (
                         <DocumentDuplicateIcon className="h-6 w-6" />
@@ -385,24 +287,7 @@ function TokenLoginForm() {
                   <p className="text-xs opacity-60">{t("caseSensitive")}</p>
                 </div>
 
-                <PassphraseField
-                  enabled={encryptionEnabled}
-                  value={inputPassphrase}
-                  revealing={revealingPassphrase}
-                  onToggleEnabled={(enabled) => {
-                    handleToggleEncryption(enabled);
-                    setErrorMessage("");
-                  }}
-                  onChange={(next) => {
-                    setInputPassphrase(next);
-                    if (errorMessage) setErrorMessage("");
-                  }}
-                  onToggleReveal={() => setRevealingPassphrase((prev) => !prev)}
-                  onRegenerate={() => {
-                    handleRegeneratePassphrase();
-                    setErrorMessage("");
-                  }}
-                />
+                {passphraseField}
 
                 {errorMessage && (
                   <p className="text-sm text-error">{errorMessage}</p>

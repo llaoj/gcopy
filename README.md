@@ -31,13 +31,13 @@ Working across a macOS laptop, a Windows PC, and a phone at the same time should
 | :--- | :--- | :--- | :--- |
 | **Client Installation** | **None (Web Browser)** | Requires native app / Apple-only | Requires logging into personal account |
 | **Network Requirement** | **Any network (cross-VLAN / Internet / LAN)** | Same Wi-Fi / LAN multicast required | Internet required |
-| **Supported Payloads** | **Text, Lossless Screenshots & Multi-File (`.zip`)** | Files & Text | Compresses images unless sent as file |
+| **Supported Payloads** | **Text, Lossless Screenshots & Multi-File (`.tar`)** | Files & Text | Compresses images unless sent as file |
 | **Server Persistence** | **RAM-only (0 DB, 24h auto-expire)** | P2P | Stored on vendor cloud servers |
 | **Self-Host Footprint** | **Single Go binary (~10 MB) / 1 Docker container** | N/A | N/A |
 
 ### Key Highlights
 
-- **📋 Text, Screenshots & Multi-File**: Sync plain text, direct OS screenshots (with automatic `Ctrl+V` fallback for non-standard clipboard images like WeChat), and drag-and-drop multiple files (automatically zipped in the browser).
+- **📋 Text, Screenshots & Multi-File**: Sync plain text, direct OS screenshots (with automatic `Ctrl+V` fallback for non-standard clipboard images like WeChat), and drag-and-drop multiple files (automatically packed into a single `.tar` archive in the browser, without re-compression).
 - **🌐 Zero Network Friction**: Pair any two devices with an **8-character token** (or scan the login QR code). Works seamlessly across isolated corporate subnets, VPNs, 4G/5G mobile data, and home labs.
 - **🔒 Optional Zero-Knowledge E2EE**: Enable client-side `AES-256-GCM` encryption (`PBKDF2-SHA256`) with one click — payloads and filenames are encrypted in your browser before upload, and QR login links sync the key via URL `#key` fragments without ever touching the server.
 - **🛡️ Ephemeral In-Memory Design**: No database, no disk storage. Clipboard payloads live strictly in Go server memory and expire automatically after 24 hours of inactivity. Local history is stored only in your own browser's IndexedDB.
@@ -119,8 +119,8 @@ GCopy builds on the standard [W3C Clipboard API](https://developer.mozilla.org/e
 | Opera (macOS / Windows) | 109+ | ✅ Tested |
 
 ### Notes & Limits
-- Browsers do not expose raw OS file paths to `navigator.clipboard`, so files are synced smoothly via drag-and-drop upload and automatic browser download (multiple files are zipped automatically).
-- Maximum payload size defaults to `10 MiB` (configurable via `-max-content-length` / `GCOPY_MAX_CONTENT_LENGTH`).
+- Browsers do not expose raw OS file paths to `navigator.clipboard`, so files are synced smoothly via drag-and-drop upload and automatic browser download (multiple files are packed into a single `.tar` archive without extra compression; Windows 10 can extract it with the built-in `tar.exe`, 7-Zip, or WinRAR).
+- Inline payloads default to a `10 MiB` limit (configurable via `-inline-content-limit-mb` / `GCOPY_INLINE_CONTENT_LIMIT_MB`); larger files are streamed.
 
 ---
 

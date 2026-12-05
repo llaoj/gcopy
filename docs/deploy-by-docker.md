@@ -104,6 +104,6 @@ Configure the reverse proxy to forward HTTPS traffic to port 3375.
 | `GCOPY_LISTEN` | Listen address | `:3375` | No |
 | `GCOPY_TLS_CERT_FILE` | TLS certificate file path | - | No |
 | `GCOPY_TLS_KEY_FILE` | TLS key file path | - | No |
-| `GCOPY_MAX_CONTENT_LENGTH` | Max clipboard size (MiB) | `10` | No |
+| `GCOPY_INLINE_CONTENT_LIMIT_MB` | Inline clipboard size limit (MiB); larger files are streamed | `10` | No |
 | `GCOPY_MAX_MEMORY` | Total RAM cap with LRU eviction (MiB, `0` = unlimited) | `512` | No |
 | `GCOPY_DEBUG` | Debug mode | `false` | No |

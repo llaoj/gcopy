@@ -1,29 +1,29 @@
-import { useTranslations } from "next-intl";
+import { memo, useCallback, useRef, useState } from "react";
 import { EllipsisHorizontalIcon } from "@heroicons/react/24/solid";
+import { useTranslations } from "next-intl";
 import HistoryItemScreenshot from "@/components/history-item-screenshot";
 import HistoryItemText from "@/components/history-item-text";
-import { useRef, useCallback, memo, useState, useEffect } from "react";
-import { HISTORY_PIN_LIMIT, HistoryItemEntity } from "@/models/history";
-import moment from "moment";
-import { db } from "@/models/db";
+import { useTransientValue } from "@/hooks/useTransientValue";
+import { clipboardWriteBlob, clipboardWriteBlobPromise } from "@/lib/clipboard";
+import { getClientDevice } from "@/lib/device";
+import { downloadBlob, safeDecodeURIComponent } from "@/lib/file-utils";
 import { Log, LogLevel } from "@/lib/log";
+import { HistoryItemEntity } from "@/models/history";
 import {
-  clipboardWriteBlob,
-  clipboardWriteBlobPromise,
-  usesWebKitClipboardGesture,
-} from "@/lib/clipboard";
-import { downloadBlob } from "@/lib/file-utils";
-import { browserName, isIOS } from "react-device-detect";
+  deleteHistoryItem,
+  pinHistoryItem,
+  unpinHistoryItem,
+} from "@/models/history-store";
 
 type HistoryItemProps = {
   item: HistoryItemEntity;
   rowNumber?: number;
+  relativeTime: string;
   addLog: (log: Log) => void;
   onShare: (item: HistoryItemEntity) => Promise<boolean>;
   isNew?: boolean;
 };
 
-// 自定义比较函数：只有核心字段变化时才重新渲染
 function arePropsEqual(
   prevProps: HistoryItemProps,
   nextProps: HistoryItemProps,
@@ -31,6 +31,7 @@ function arePropsEqual(
   return (
     prevProps.isNew === nextProps.isNew &&
     prevProps.rowNumber === nextProps.rowNumber &&
+    prevProps.relativeTime === nextProps.relativeTime &&
     prevProps.onShare === nextProps.onShare &&
     prevProps.item.createdAt === nextProps.item.createdAt &&
     prevProps.item.pin === nextProps.item.pin &&
@@ -41,39 +42,21 @@ function arePropsEqual(
   );
 }
 
-// 使用 React.memo 包裹组件，配合自定义比较函数实现局部刷新
 const HistoryItem = memo(function HistoryItem({
   item,
   rowNumber,
+  relativeTime,
   addLog,
   onShare,
   isNew,
 }: HistoryItemProps) {
   const t = useTranslations("SyncClipboard");
   const menuRef = useRef<HTMLUListElement>(null);
-  const [sharing, setSharing] = useState<boolean>(false);
-  const [feedback, setFeedback] = useState<"copied" | "downloaded" | null>(
-    null,
+  const [sharing, setSharing] = useState(false);
+  const [feedback, showFeedback] = useTransientValue<"copied" | "downloaded">(
+    2000,
   );
-  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showFeedback = useCallback((kind: "copied" | "downloaded") => {
-    setFeedback(kind);
-    if (feedbackTimerRef.current) {
-      clearTimeout(feedbackTimerRef.current);
-    }
-    feedbackTimerRef.current = setTimeout(() => setFeedback(null), 2000);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (feedbackTimerRef.current) {
-        clearTimeout(feedbackTimerRef.current);
-      }
-    };
-  }, []);
-
-  // 使用 useCallback 缓存事件处理函数
   const handleUse = useCallback(async () => {
     try {
       menuRef.current?.blur();
@@ -82,12 +65,12 @@ const HistoryItem = memo(function HistoryItem({
         return;
       }
 
-      if (item.type == "file") {
-        // iOS Safari: 强制使用 application/octet-stream 避免 Safari 渲染 PDF 等文件
+      if (item.type === "file") {
+        // Force application/octet-stream so iOS Safari downloads instead of rendering inline.
         const blob = new Blob([item.dataArrayBuffer], {
           type: "application/octet-stream",
         });
-        downloadBlob(blob, item.fileName ?? "file");
+        downloadBlob(blob, safeDecodeURIComponent(item.fileName) || "file");
         showFeedback("downloaded");
         addLog({
           message: t("logs.autoDownload"),
@@ -96,12 +79,12 @@ const HistoryItem = memo(function HistoryItem({
         return;
       }
 
-      if (item.type == "text" || item.type == "screenshot") {
+      if (item.type === "text" || item.type === "screenshot") {
         const blob = new Blob([item.dataArrayBuffer], {
           type: item.dataType,
         });
 
-        if (usesWebKitClipboardGesture(isIOS, browserName)) {
+        if (getClientDevice().needsWebKitClipboardGesture) {
           await clipboardWriteBlobPromise(blob);
         } else {
           await clipboardWriteBlob(blob);
@@ -140,24 +123,31 @@ const HistoryItem = memo(function HistoryItem({
   }, [item, onShare, sharing]);
 
   const handlePin = useCallback(async () => {
-    const count = await db.history.where("pin").equals("true").count();
-    if (count >= HISTORY_PIN_LIMIT) {
+    if (!item.createdAt) {
+      return;
+    }
+    const pinned = await pinHistoryItem(item.createdAt);
+    if (!pinned) {
       menuRef.current?.blur();
       addLog({
         message: t("logs.pinLimit"),
         level: LogLevel.Warn,
       });
-      return;
     }
-    await db.history.update(item.createdAt!, { pin: "true" });
   }, [item.createdAt, addLog, t]);
 
   const handleUnpin = useCallback(async () => {
-    await db.history.update(item.createdAt!, { pin: "false" });
+    if (!item.createdAt) {
+      return;
+    }
+    await unpinHistoryItem(item.createdAt);
   }, [item.createdAt]);
 
   const handleDelete = useCallback(async () => {
-    await db.history.delete(item.createdAt!);
+    if (!item.createdAt) {
+      return;
+    }
+    await deleteHistoryItem(item.createdAt);
     menuRef.current?.blur();
   }, [item.createdAt]);
 
@@ -182,7 +172,7 @@ const HistoryItem = memo(function HistoryItem({
     >
       <div className="flex flex-1 min-w-0 items-center gap-2 h-full pl-2 pr-1 text-left">
         <span className="w-4 shrink-0 text-center text-sm opacity-50">
-          {item.pin == "true" ? (
+          {item.pin === "true" ? (
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
@@ -196,15 +186,15 @@ const HistoryItem = memo(function HistoryItem({
           )}
         </span>
         <span className="flex-1 min-w-0 h-full flex items-center px-2">
-          {item.type == "text" && (
+          {item.type === "text" && (
             <span className="w-full min-w-0">
               <HistoryItemText item={item} />
             </span>
           )}
-          {item.type == "screenshot" && <HistoryItemScreenshot item={item} />}
-          {item.type == "file" && (
+          {item.type === "screenshot" && <HistoryItemScreenshot item={item} />}
+          {item.type === "file" && (
             <span className="w-full min-w-0 line-clamp-1 opacity-70 break-all">
-              {"[" + t("file") + "]" + decodeURI(item.fileName ?? "")}
+              {`[${t("file")}]${safeDecodeURIComponent(item.fileName)}`}
             </span>
           )}
         </span>
@@ -216,9 +206,7 @@ const HistoryItem = memo(function HistoryItem({
                 : t("history.downloaded")}
             </span>
           ) : (
-            <span className="opacity-50">
-              {moment(item.createdAt).fromNow()}
-            </span>
+            <span className="opacity-50">{relativeTime}</span>
           )}
         </span>
       </div>
@@ -245,14 +233,14 @@ const HistoryItem = memo(function HistoryItem({
                 {t("history.share")}
               </button>
             </li>
-            {item.pin == "true" && (
+            {item.pin === "true" && (
               <li>
                 <button type="button" onClick={handleUnpin}>
                   {t("history.unpin")}
                 </button>
               </li>
             )}
-            {item.pin == "false" && (
+            {item.pin === "false" && (
               <li>
                 <button type="button" onClick={handlePin}>
                   {t("history.pin")}

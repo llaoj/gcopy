@@ -1,6 +1,10 @@
-import { useTranslations } from "next-intl";
-import HistoryItem from "./history-item";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
+import { useTranslations } from "next-intl";
+import HistoryItem from "@/components/history-item";
+import { useLocale } from "@/lib/i18n";
+import { Log } from "@/lib/log";
+import { formatRelativeTime } from "@/lib/time";
 import { db } from "@/models/db";
 import {
   HISTORY_RECENT_LIMIT,
@@ -8,14 +12,8 @@ import {
   createdAtMs,
   sortByCreatedAtDesc,
 } from "@/models/history";
-import { Log } from "@/lib/log";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+
+const RELATIVE_TIME_REFRESH_MS = 30_000;
 
 export default function History({
   addLog,
@@ -25,15 +23,13 @@ export default function History({
   onShare: (item: HistoryItemEntity) => Promise<boolean>;
 }) {
   const t = useTranslations("SyncClipboard.history");
-  // 新加入列表的历史记录，用于播放"新数据进入"动画
+  const locale = useLocale();
   const [newId, setNewId] = useState<string | null>(null);
-  // 见过的最大绝对时间，用于判断是否真有“新数据”进入（pin/unpin 不会使其变大）
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const maxSeenRef = useRef<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  // 每行上一次的布局位置，用于 FLIP：新数据进入时让其余行平滑下滑
   const rectsRef = useRef<Map<string, number>>(new Map());
 
-  // 分离查询：pinned 和 unpinned items，减少不必要的重新渲染
   const pinnedItems = useLiveQuery(async () => {
     const items = await db.history.where("pin").equals("true").toArray();
     return sortByCreatedAtDesc(items);
@@ -44,13 +40,17 @@ export default function History({
     return sortByCreatedAtDesc(items).slice(0, HISTORY_RECENT_LIMIT);
   }, []);
 
-  // 新数据进入检测 + FLIP：新行播放 F 动画（由 isNew 驱动），
-  // 其余行用 FLIP 平滑下滑到新位置。用 useLayoutEffect 在绘制前处理，避免闪烁。
+  useEffect(() => {
+    const timer = setInterval(
+      () => setNowMs(Date.now()),
+      RELATIVE_TIME_REFRESH_MS,
+    );
+    return () => clearInterval(timer);
+  }, []);
+
   useLayoutEffect(() => {
     if (!pinnedItems || !recentItems) return;
 
-    // 新数据必然是绝对时间最大的一条。用“见过的最大时间”判断：
-    // pin/unpin 等重排不会产生更大的时间，因此不会误触发动画。
     let currentMax = -Infinity;
     let newest: HistoryItemEntity | undefined;
     for (const item of [...pinnedItems, ...recentItems]) {
@@ -73,6 +73,7 @@ export default function History({
     }
     if (newTop) {
       setNewId(newTop);
+      setNowMs(Date.now());
     }
 
     const container = listRef.current;
@@ -80,8 +81,6 @@ export default function History({
     const rows = Array.from(
       container.querySelectorAll<HTMLElement>("[data-key]"),
     );
-    // 用 offsetTop 读取布局位置（容器是 offsetParent）：不受页面滚动影响，
-    // 也不受已施加的 transform 影响（用 getBoundingClientRect 会因滚动产生错误位移）。
     const lasts = rows.map((el) => ({
       el,
       key: el.dataset.key as string,
@@ -98,7 +97,6 @@ export default function History({
         if (stored == null) return;
         const delta = stored - lastTop;
         if (Math.abs(delta) < 0.5) return;
-        // Invert：先把行移回旧位置；Play：下一帧过渡到新位置
         el.style.transition = "none";
         el.style.transform = `translateY(${delta}px)`;
         requestAnimationFrame(() => {
@@ -111,15 +109,11 @@ export default function History({
     rectsRef.current = new Map(lasts.map((l) => [l.key, l.top]));
   }, [recentItems, pinnedItems]);
 
-  // 动画结束后清除标记
   useEffect(() => {
     if (!newId) return;
     const timer = setTimeout(() => setNewId(null), 600);
     return () => clearTimeout(timer);
   }, [newId]);
-
-  // 使用 useCallback 稳定回调函数引用，避免每次渲染创建新函数
-  const stableAddLog = useCallback((log: Log) => addLog(log), [addLog]);
 
   if (!pinnedItems || !recentItems) return null;
 
@@ -140,7 +134,8 @@ export default function History({
           <HistoryItem
             key={item.createdAt}
             item={item}
-            addLog={stableAddLog}
+            relativeTime={formatRelativeTime(item.createdAt, locale, nowMs)}
+            addLog={addLog}
             onShare={onShare}
           />
         ))}
@@ -149,7 +144,8 @@ export default function History({
             key={item.createdAt}
             item={item}
             rowNumber={rowIndex + 1}
-            addLog={stableAddLog}
+            relativeTime={formatRelativeTime(item.createdAt, locale, nowMs)}
+            addLog={addLog}
             onShare={onShare}
             isNew={item.createdAt === newId}
           />

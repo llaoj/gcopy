@@ -1,25 +1,43 @@
 /**
- * Validate if file size is within the allowed limit
+ * Validate if a blob's size is within the allowed limit.
  * @param blob The blob to validate
- * @param maxContentLengthMB Maximum content length in MiB
+ * @param limitMB Maximum allowed size in MiB
  * @returns { valid: boolean, message?: string }
  */
 export function validateFileSize(
   blob: Blob,
-  maxContentLengthMB: number,
+  limitMB: number,
 ): { valid: boolean; message?: string } {
   const fileSizeMB = blob.size / (1024 * 1024);
 
-  if (fileSizeMB > maxContentLengthMB) {
+  if (fileSizeMB > limitMB) {
     return {
       valid: false,
       message: `File size (${fileSizeMB.toFixed(
         2,
-      )} MiB) exceeds the maximum limit (${maxContentLengthMB} MiB)`,
+      )} MiB) exceeds the maximum limit (${limitMB} MiB)`,
     };
   }
 
   return { valid: true };
+}
+
+/**
+ * Decode a URL-encoded file name safely, returning the raw input when it
+ * contains unencoded '%' characters (e.g. from CLI callers or already-decoded
+ * history entries).
+ */
+export function safeDecodeURIComponent(
+  value: string | null | undefined,
+): string {
+  if (!value) {
+    return "";
+  }
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }
 
 /**

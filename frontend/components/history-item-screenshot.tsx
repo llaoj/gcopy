@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { HistoryItemEntity } from "@/models/history";
 
@@ -7,11 +7,20 @@ export default function HistoryItemScreenshot({
 }: {
   item: HistoryItemEntity;
 }) {
-  const blobUrl = useMemo(() => {
-    if (item.type !== "screenshot" || !item.dataArrayBuffer) return "";
-    return (window.URL || window.webkitURL).createObjectURL(
+  const [blobUrl, setBlobUrl] = useState("");
+
+  useEffect(() => {
+    if (item.type !== "screenshot" || !item.dataArrayBuffer) {
+      setBlobUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(
       new Blob([item.dataArrayBuffer], { type: item.dataType }),
     );
+    setBlobUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
   }, [item.type, item.dataArrayBuffer, item.dataType]);
 
   if (!blobUrl) return null;

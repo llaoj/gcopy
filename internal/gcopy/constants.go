@@ -8,5 +8,8 @@ const (
 	HeaderIndex      = "X-Index"
 	HeaderType       = "X-Type"
 	HeaderFileName   = "X-FileName"
+	HeaderFileSize   = "X-FileSize"
 	HeaderClientName = "X-ClientName"
+	HeaderStream     = "X-Stream"
+	HeaderOffset     = "X-Offset"
 )

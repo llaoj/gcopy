@@ -5,9 +5,10 @@ import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import Logo from "@/components/logo";
-import useAuth from "@/lib/auth";
+import useAuth from "@/hooks/useAuth";
 import { isValidTokenFormat } from "@/lib/auth-token";
 import { saveEncryptionPassphrase } from "@/lib/encryption-passphrase";
+import { verifyAuthToken } from "@/lib/token-api";
 
 export interface AuthCardHelpers {
   submitting: boolean;
@@ -53,36 +54,19 @@ export default function AuthCard({
       if (options?.skipVerify) {
         saveEncryptionPassphrase(token, passphrase);
         await login(token);
-        router.push(`/`);
+        router.push("/");
         return;
       }
 
-      try {
-        const response = await fetch("/api/v1/user/token/verify", {
-          headers: {
-            accept: "application/json",
-            "content-type": "application/json",
-          },
-          method: "POST",
-          body: JSON.stringify({ token }),
-        });
-
-        if (response.status == 200) {
-          saveEncryptionPassphrase(token, passphrase);
-          await login(token);
-          router.push(`/`);
-          return;
-        }
-
-        try {
-          const data = await response.json();
-          setErrorMessage(data.message || t("verifyFailed"));
-        } catch {
-          setErrorMessage(t("verifyFailed"));
-        }
-      } catch {
-        setErrorMessage(t("verifyFailed"));
+      const verification = await verifyAuthToken(token);
+      if (verification.ok) {
+        saveEncryptionPassphrase(token, passphrase);
+        await login(token);
+        router.push("/");
+        return;
       }
+
+      setErrorMessage(verification.message || t("verifyFailed"));
       setSubmitting(false);
     },
     [login, router, t],
@@ -94,7 +78,7 @@ export default function AuthCard({
       onBack();
       return;
     }
-    router.push(`/`);
+    router.push("/");
   };
 
   return (

@@ -5,11 +5,13 @@ import "sync"
 const maxSubscribersPerUser = 16
 
 // ClipboardEvent is the lightweight clipboard metadata pushed to SSE listeners
-// when a user's clipboard on the wall changes.
+// when a user's clipboard on the wall changes or a stream receiver requests data.
 type ClipboardEvent struct {
 	Index      int64  `json:"index"`
 	Type       string `json:"type,omitempty"`
 	ClientName string `json:"clientName,omitempty"`
+	Stream     bool   `json:"stream,omitempty"`
+	PullOffset *int64 `json:"pullOffset,omitempty"`
 }
 
 // Notifier broadcasts clipboard events to active SSE connections of the same user.

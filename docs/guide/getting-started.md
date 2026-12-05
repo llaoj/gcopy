@@ -25,7 +25,8 @@ GCopy is a web-based cross-platform clipboard synchronization tool. Without inst
 
 ### 3. Single & Multiple Files
 - Drag and drop one or multiple files into the **Sync the files** dropzone (or click **Choose a file**).
-- When multiple files are selected, GCopy automatically packages them into a `.zip` archive in the browser before uploading.
+- When multiple files are selected, GCopy packs them into a single `.tar` archive in the browser without re-compression, so large file sets use very little extra memory.
+- `.tar` opens natively on macOS, Linux, and Windows 11; on Windows 10, use the built-in `tar.exe` (or 7-Zip / WinRAR).
 - On the receiving device, clicking **Sync clipboard** downloads the file automatically.
 
 ## Local History & Pinning

@@ -50,9 +50,9 @@ func TestEnvOr(t *testing.T) {
 
 func TestConfigValidate(t *testing.T) {
 	validBase := Config{
-		Listen:           ":3375",
-		MaxContentLength: 10,
-		MaxMemory:        512,
+		Listen:               ":3375",
+		InlineContentLimitMB: 10,
+		MaxMemory:            512,
 	}
 
 	if err := validBase.Validate(); err != nil {
@@ -69,10 +69,10 @@ func TestConfigValidate(t *testing.T) {
 		name   string
 		mutate func(*Config)
 	}{
-		{"zero max-content-length", func(c *Config) { c.MaxContentLength = 0 }},
-		{"negative max-content-length", func(c *Config) { c.MaxContentLength = -5 }},
+		{"zero inline-content-limit-mb", func(c *Config) { c.InlineContentLimitMB = 0 }},
+		{"negative inline-content-limit-mb", func(c *Config) { c.InlineContentLimitMB = -5 }},
 		{"negative max-memory", func(c *Config) { c.MaxMemory = -1 }},
-		{"max-memory smaller than max-content-length", func(c *Config) { c.MaxMemory = 5; c.MaxContentLength = 10 }},
+		{"max-memory smaller than inline-content-limit-mb", func(c *Config) { c.MaxMemory = 5; c.InlineContentLimitMB = 10 }},
 	}
 
 	for _, tc := range invalidCases {

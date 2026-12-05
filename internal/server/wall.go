@@ -104,10 +104,28 @@ func (w *Wall) Len() int {
 }
 
 func (w *Wall) isExpired(clipboard *gcopy.Clipboard) bool {
+	if clipboard.Stream != nil && clipboard.Stream.IsExpired(gcopy.StreamIdleTTL) {
+		return true
+	}
 	return w.ttl > 0 && !clipboard.CreatedAt.IsZero() && time.Since(clipboard.CreatedAt) > w.ttl
 }
 
+func (w *Wall) DeleteIfIndex(userID string, index int64) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	clipboard, ok := w.clipboards[userID]
+	if !ok || clipboard.Index != index {
+		return false
+	}
+	w.deleteLocked(userID, clipboard)
+	return true
+}
+
 func (w *Wall) deleteLocked(userID string, clipboard *gcopy.Clipboard) {
+	if clipboard != nil && clipboard.Stream != nil {
+		clipboard.Stream.Close()
+	}
 	delete(w.clipboards, userID)
 	delete(w.lastUsed, userID)
 	w.usedBytes -= clipboardSize(clipboard)

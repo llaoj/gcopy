@@ -1,17 +1,10 @@
-import { useEffect, useState } from "react";
 import { useDevice } from "@/hooks/useDevice";
 
 export default function SyncShortcut() {
-  const [mounted, setMounted] = useState(false);
   const { isDesktop, isMacOs, isSafari } = useDevice();
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // 在服务器端和初始渲染时不显示，避免 hydration 错误
-  if (!mounted || !isDesktop) {
-    return <></>;
+  if (!isDesktop) {
+    return null;
   }
 
   return (

@@ -5,7 +5,7 @@ import { ArrowRightEndOnRectangleIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useLocale } from "@/lib/i18n";
-import useAuth from "@/lib/auth";
+import useAuth from "@/hooks/useAuth";
 import useSystemInfo from "@/hooks/useSystemInfo";
 import { getLoginPath, getScanLoginPath } from "@/lib/navigation";
 

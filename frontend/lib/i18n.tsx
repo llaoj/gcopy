@@ -10,8 +10,6 @@ import {
 } from "react";
 import en from "@/messages/en.json";
 import zhCN from "@/messages/zh-CN.json";
-import moment from "moment";
-import "moment/locale/zh-cn";
 
 const messagesMap: Record<string, Record<string, any>> = { en, "zh-CN": zhCN };
 const LocaleContext = createContext<string>("en");
@@ -36,7 +34,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = locale === "zh-CN" ? "zh-CN" : "en";
-    moment.locale(locale === "zh-CN" ? "zh-cn" : "en");
 
     const msgs = messagesMap[locale];
     if (msgs?.Metadata) {

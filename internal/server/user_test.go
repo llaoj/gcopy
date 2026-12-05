@@ -19,7 +19,7 @@ func TestBearerTokenAuthFlow(t *testing.T) {
 	s := &Server{
 		wall:      NewWall(logger, 0),
 		notifier:  NewNotifier(),
-		config:    &config.Config{MaxContentLength: 1},
+		config:    &config.Config{InlineContentLimitMB: 1},
 		log:       logger,
 		tokenAuth: auth.NewTokenAuth(),
 	}

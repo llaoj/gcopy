@@ -1,6 +1,9 @@
+export const DEFAULT_INLINE_CONTENT_LIMIT_MB = 10;
+
 export interface SystemInfo {
   time: string;
-  maxContentLength: number; // unit: MiB
+  // Threshold between inline upload and live streaming, in MiB.
+  inlineContentLimitMB: number;
 }
 
 let systemInfoPromise: Promise<SystemInfo | null> | null = null;

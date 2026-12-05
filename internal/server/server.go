@@ -24,6 +24,11 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
+// maxEnvelopeOverheadBytes leaves room for the client-side encrypted envelope
+// (magic, salt, IV, GCM tag, and metadata JSON) so a payload that is valid in
+// plaintext is not rejected after encryption.
+const maxEnvelopeOverheadBytes = 64 * 1024
+
 type Server struct {
 	wall      *Wall
 	notifier  *Notifier
@@ -90,6 +95,8 @@ func (s *Server) Run() {
 	v1.GET("/clipboard", s.getClipboardHandler)
 	v1.GET("/clipboard/events", s.getClipboardEventsHandler)
 	v1.POST("/clipboard", s.updateClipboardHandler)
+	v1.PUT("/clipboard", s.streamClipboardChunkHandler)
+	v1.DELETE("/clipboard", s.deleteClipboardHandler)
 
 	// Static files from embedded frontend
 	assetFS := static.AssetFS()
@@ -121,6 +128,10 @@ func (s *Server) getClipboardHandler(c *gin.Context) {
 	if clipboard == nil {
 		c.Header(gcopy.HeaderIndex, "0")
 		c.Status(http.StatusOK)
+		return
+	}
+	if clipboard.Stream != nil {
+		s.serveStreamClipboard(c, userID, clipboard)
 		return
 	}
 	index, _ := strconv.ParseInt(c.Request.Header.Get(gcopy.HeaderIndex), 10, 64)
@@ -162,6 +173,7 @@ func (s *Server) currentClipboardEvent(userID string) ClipboardEvent {
 		Index:      clipboard.Index,
 		Type:       clipboard.Type,
 		ClientName: clipboard.ClientName,
+		Stream:     clipboard.Stream != nil,
 	}
 }
 
@@ -238,14 +250,21 @@ func (s *Server) updateClipboardHandler(c *gin.Context) {
 		return
 	}
 
-	// 限制请求体大小：按实际读取的字节数封顶，不依赖客户端的 Content-Length
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, int64(s.config.MaxContentLength)*1024*1024)
+	if strings.EqualFold(strings.TrimSpace(c.GetHeader(gcopy.HeaderStream)), "true") {
+		s.registerStreamClipboardHandler(c, userID)
+		return
+	}
+
+	// 限制请求体大小：按实际读取的字节数封顶，不依赖客户端的 Content-Length。
+	// 额外留出加密信封的少量余量，避免明文未超限的文件在加密后被 413 拒绝。
+	limit := int64(s.config.InlineContentLimitMB)*1024*1024 + maxEnvelopeOverheadBytes
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
 
 	data, err := io.ReadAll(c.Request.Body)
 	if err != nil {
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
-			c.JSON(http.StatusRequestEntityTooLarge, gin.H{"message": fmt.Sprintf("The synchronized content length cannot exceed %vMiB", s.config.MaxContentLength)})
+			c.JSON(http.StatusRequestEntityTooLarge, gin.H{"message": fmt.Sprintf("The inline synchronized content length cannot exceed %vMiB", s.config.InlineContentLimitMB)})
 			return
 		}
 		s.log.Errorf("Failed to read request body: %v", err)

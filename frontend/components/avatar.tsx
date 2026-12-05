@@ -1,40 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { LockClosedIcon } from "@heroicons/react/16/solid";
 import { QRCodeSVG } from "qrcode.react";
-import useAuth from "@/lib/auth";
-import { loadAuthToken } from "@/lib/auth-token";
-import useEncryptionPassphrase from "@/hooks/useEncryptionPassphrase";
-import { buildKeyUrlHash } from "@/lib/encryption-passphrase";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import useAuth from "@/hooks/useAuth";
+import useEncryptionPassphrase from "@/hooks/useEncryptionPassphrase";
+import { useTransientValue } from "@/hooks/useTransientValue";
+import { loadAuthToken } from "@/lib/auth-token";
+import { buildKeyUrlHash } from "@/lib/encryption-passphrase";
 import { getLoginPath, redirectToLogin } from "@/lib/navigation";
 
 export default function Avatar() {
   const t = useTranslations("Avatar");
   const [loggingOut, setLoggingOut] = useState(false);
-  const [copied, setCopied] = useState<"link" | "token" | null>(null);
-  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [copied, showCopied] = useTransientValue<"link" | "token">(2000);
   const router = useRouter();
   const { isLoading, userId, logout } = useAuth();
   const encryptionPassphrase = useEncryptionPassphrase(userId);
   const encryptionEnabled = encryptionPassphrase.length > 0;
   const hasLocalToken = Boolean(loadAuthToken());
-
-  const showCopied = useCallback((target: "link" | "token") => {
-    setCopied(target);
-    if (copiedTimerRef.current) {
-      clearTimeout(copiedTimerRef.current);
-    }
-    copiedTimerRef.current = setTimeout(() => setCopied(null), 2000);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (copiedTimerRef.current) {
-        clearTimeout(copiedTimerRef.current);
-      }
-    };
-  }, []);
 
   if (isLoading) {
     return null;
@@ -43,18 +27,11 @@ export default function Avatar() {
   const displayText = userId || "";
   const initials = displayText.substring(0, 2).toUpperCase();
 
-  const getQRCodeUrl = () => {
-    if (!userId) {
-      return "";
-    }
-
-    const baseUrl = window.location.origin;
-    const encodedUserId = encodeURIComponent(userId);
-    const keyHash = buildKeyUrlHash(encryptionPassphrase);
-    return `${baseUrl}${getLoginPath()}?token=${encodedUserId}${keyHash}`;
-  };
-
-  const qrCodeUrl = getQRCodeUrl();
+  const qrCodeUrl = userId
+    ? `${window.location.origin}${getLoginPath()}?token=${encodeURIComponent(
+        userId,
+      )}${buildKeyUrlHash(encryptionPassphrase)}`
+    : "";
 
   const handleConfigureEncryption = () => {
     if (!userId) {
@@ -130,7 +107,7 @@ export default function Avatar() {
                 className="flex w-full items-center gap-2 text-left"
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleCopyLink();
+                  void handleCopyLink();
                 }}
               >
                 <span className="min-w-0 flex-1 truncate">{t("copyLink")}</span>
@@ -148,7 +125,7 @@ export default function Avatar() {
             className="flex w-full items-center gap-2 text-left font-mono"
             onClick={(e) => {
               e.stopPropagation();
-              handleCopyToken();
+              void handleCopyToken();
             }}
           >
             <span className="min-w-0 flex-1 truncate">{displayText}</span>

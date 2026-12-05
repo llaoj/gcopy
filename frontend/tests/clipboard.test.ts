@@ -4,11 +4,12 @@ import {
   ClipboardPermissionError,
   clipboardRead,
   hashBlob,
+  hashImagePixels,
   isClipboardType,
   isValidURL,
   toTextBlob,
-  usesWebKitClipboardGesture,
 } from "../lib/clipboard";
+import { usesWebKitClipboardGesture } from "../lib/device";
 
 describe("clipboard utilities", () => {
   const originalNavigator = Object.getOwnPropertyDescriptor(
@@ -41,20 +42,53 @@ describe("clipboard utilities", () => {
     assert.equal(usesWebKitClipboardGesture(false, "Edge"), false);
   });
 
-  it("computes deterministic 16-char SHA-256 hex digest for Blobs", async () => {
-    const first = await hashBlob(
-      new Blob(["hello gcopy"], { type: "text/plain" }),
+  it("computes deterministic 16-char SHA-256 hex digest and normalizes text line endings", async () => {
+    const lf = await hashBlob(
+      new Blob(["line1\nline2\n"], { type: "text/plain" }),
     );
-    const second = await hashBlob(
-      new Blob(["hello gcopy"], { type: "text/plain" }),
+    const crlf = await hashBlob(
+      new Blob(["line1\r\nline2\r\n"], { type: "text/plain" }),
+    );
+    const cr = await hashBlob(
+      new Blob(["line1\rline2\r"], { type: "text/plain" }),
     );
     const different = await hashBlob(
       new Blob(["other payload"], { type: "text/plain" }),
     );
 
-    assert.match(first, /^[0-9a-f]{16}$/);
-    assert.equal(first, second);
-    assert.notEqual(first, different);
+    assert.match(lf, /^[0-9a-f]{16}$/);
+    assert.equal(lf, crlf);
+    assert.equal(lf, cr);
+    assert.notEqual(lf, different);
+  });
+
+  it("hashes decoded image pixels canonically regardless of transparent RGB values", async () => {
+    // 2x1 image: first pixel opaque red, second pixel fully transparent with different RGB
+    const a = await hashImagePixels(
+      2,
+      1,
+      new Uint8ClampedArray([255, 0, 0, 255, 12, 34, 56, 0]),
+    );
+    const b = await hashImagePixels(
+      2,
+      1,
+      new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 0, 0]),
+    );
+    const differentSize = await hashImagePixels(
+      1,
+      2,
+      new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 0, 0]),
+    );
+    const differentPixel = await hashImagePixels(
+      2,
+      1,
+      new Uint8ClampedArray([254, 0, 0, 255, 0, 0, 0, 0]),
+    );
+
+    assert.match(a, /^[0-9a-f]{16}$/);
+    assert.equal(a, b);
+    assert.notEqual(a, differentSize);
+    assert.notEqual(a, differentPixel);
   });
 
   it("normalizes non-plain Blobs into text/plain via toTextBlob", async () => {

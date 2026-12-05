@@ -89,6 +89,8 @@ Use the established domain terms consistently across Go and TypeScript. Prefer p
 - Let callers own state transitions. Different callers often need different semantics (for example, sharing a history item advances the server index but must not change the local clipboard hash), so update state at each call site or in a dedicated state helper.
 - If a helper intentionally mutates state, its name and contract must say so explicitly. Otherwise return the result (e.g. `{ index, blobId }`) and let the caller decide what to persist.
 - Keep GCopy scoped strictly to clipboard synchronization and its own internal resource bounds (e.g. `Wall` memory limits). Do **not** add edge/gateway concerns such as HTTP rate limiting, IP/WAF filtering, or `X-Forwarded-For` / proxy header parsing into the application layer — those belong at the edge gateway (Cloudflare, Nginx, Caddy, Istio, etc.).
+- **Strict envelope vs. payload separation on `/api/v1/clipboard`**: Keep all control metadata (`X-Index`, `X-Type`, `X-FileName`, `X-FileSize`, `X-ClientName`, `X-Stream`, `X-Offset`, using `X-PascalCase` in `internal/gcopy/constants.go`) strictly in HTTP headers. Reserve the HTTP body on `/api/v1/clipboard` 100% for raw user clipboard bytes (or an empty `0`-byte body when only metadata is exchanged) — **never** mix JSON control payloads into `/api/v1/clipboard` bodies where they could collide with user text or file contents.
+- **Single latest-wins state per `userID`**: Text, screenshots, in-memory files, and streaming large files are peers at the same level in `Wall`, sharing one monotonic `index` per `userID` — whoever is newest replaces the previous entry.
 
 ## Auth
 
