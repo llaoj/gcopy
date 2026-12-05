@@ -22,19 +22,16 @@ Download the prebuilt archive for your platform (`linux`, `darwin`, or `windows`
 
 ## Quick Start
 
-The browser Clipboard API requires HTTPS. The following example uses a self-signed certificate:
+The browser Clipboard API requires HTTPS. Use a certificate that clients already trust (for example Let's Encrypt), or terminate HTTPS with Caddy / Cloudflare Tunnel:
 
 ```bash
-# 1. Generate a self-signed certificate
-curl -sSL https://raw.githubusercontent.com/llaoj/gcopy/main/scripts/gen-cert.sh | bash
-
-# 2. Start
-./gcopy -tls-cert-file=cert.pem -tls-key-file=key.pem
+# cert.pem and key.pem must be trusted by clients
+./gcopy -tls-cert-file=/path/to/fullchain.pem -tls-key-file=/path/to/privkey.pem
 ```
 
-Visit `https://<host>:3375`. The browser will warn about the self-signed certificate — proceed to continue.
+Visit `https://<host>:3375`.
 
-> You can also use a valid certificate or a reverse proxy for HTTPS. See [HTTPS Configuration](#https-configuration) below.
+> Self-signed certificates are not suitable for deployment: browsers may open the page after a warning, but they block file downloads over untrusted HTTPS. See [HTTPS Configuration](#https-configuration) below.
 
 ## Authentication
 
@@ -47,17 +44,9 @@ All configuration can be done via command-line flags or environment variables (w
 
 ## HTTPS Configuration
 
-The browser Clipboard API requires HTTPS. You must configure HTTPS for GCopy to work.
+The browser Clipboard API requires HTTPS. Configure GCopy with a certificate that clients trust, or place it behind a reverse proxy with automatic HTTPS.
 
-### Self-Signed Certificate (Quick Test)
-
-```bash
-curl -sSL https://raw.githubusercontent.com/llaoj/gcopy/main/scripts/gen-cert.sh | bash
-```
-
-Use this script to generate a local self-signed certificate. The browser will warn about the certificate — proceed to continue.
-
-Alternatively, for production, it is recommended to obtain a valid certificate for your domain, then:
+Self-signed certificates are not supported for deployment because browsers block file downloads over untrusted HTTPS. Use a domain certificate or a reverse proxy / tunnel instead.
 
 ### Domain Certificate
 
@@ -99,8 +88,12 @@ Configure the reverse proxy to forward HTTPS traffic to port 3375.
 For development with hot-reload, use `scripts/dev.sh` which starts the frontend and backend as separate processes:
 
 ```bash
+brew install mkcert
+mkcert -install
 ./scripts/dev.sh
 ```
+
+`mkcert` is required for the dev environment. Chrome rejects file downloads over an untrusted self-signed certificate, so the dev script generates a locally trusted certificate covering `localhost`, `127.0.0.1`, `::1`, and the current LAN IP.
 
 - Frontend: `https://localhost:3375` (Next.js dev server with HTTPS)
 - Backend: `http://localhost:3376` (Go server)

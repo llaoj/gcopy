@@ -4,13 +4,10 @@ GCopy 提供单一容器镜像，前端已嵌入 Go 二进制中。
 
 ## 快速开始
 
-浏览器剪贴板 API 要求 HTTPS。以下示例使用自签名证书快速启动：
+浏览器剪贴板 API 要求 HTTPS。请挂载客户端信任的证书，或通过 Caddy / Cloudflare Tunnel 终止 HTTPS：
 
 ```bash
-# 1. 生成自签名证书
-curl -sSL https://raw.githubusercontent.com/llaoj/gcopy/main/scripts/gen-cert.sh | bash
-
-# 2. 启动容器
+# cert.pem 和 key.pem 必须是客户端信任的证书
 docker run -d \
   --name gcopy \
   --restart unless-stopped \
@@ -22,9 +19,9 @@ docker run -d \
   llaoj/gcopy:latest
 ```
 
-访问 `https://<host>:3375`，浏览器会提示证书不受信任，选择继续即可。
+访问 `https://<host>:3375`。
 
-> 也可以使用正式证书或免手动配置证书的一键模板，参见下方 [Caddy 自动 HTTPS 一键部署](#caddy-自动-https-一键部署)、[Cloudflare Tunnel（无公网 IP / 家庭 NAS）](#cloudflare-tunnel-无公网-ip-家庭-nas) 或 [TLS 配置](#tls-内置-https)。
+> 不建议使用自签名证书部署：浏览器在手动继续后可以打开页面，但会拦截不受信任 HTTPS 上的文件下载。需要自动 HTTPS 时请使用下方 [Caddy 自动 HTTPS 一键部署](#caddy-自动-https-一键部署)、[Cloudflare Tunnel（无公网 IP / 家庭 NAS）](#cloudflare-tunnel-无公网-ip-家庭-nas) 或 [TLS 配置](#tls-内置-https)。
 
 ## Caddy 自动 HTTPS 一键部署
 

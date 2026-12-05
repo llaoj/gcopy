@@ -11,7 +11,7 @@ Notes for working in this repo. Read this before running builds/tests.
 
 ## Dev environment
 
-- `./scripts/dev.sh` starts **Next dev on :3375** (HTTPS, self-signed) and the **Go backend on :3376**, then blocks.
+- `./scripts/dev.sh` starts **Next dev on :3375** (HTTPS with a locally trusted mkcert certificate) and the **Go backend on :3376**, then blocks. `mkcert` is required for dev because Chrome rejects downloads over untrusted self-signed certificates.
 - Access the app at `https://localhost:3375`. The Next dev server proxies `/api/*` to the Go backend via `next.config.js` rewrites (`SERVER_URL`).
 
 ## IMPORTANT: never run `next build` while `next dev` is running

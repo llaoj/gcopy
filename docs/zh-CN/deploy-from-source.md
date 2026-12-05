@@ -22,19 +22,16 @@ make bin/gcopy
 
 ## 快速开始
 
-浏览器剪贴板 API 要求 HTTPS。以下示例使用自签名证书快速启动：
+浏览器剪贴板 API 要求 HTTPS。请使用客户端已信任的证书（例如 Let's Encrypt），或通过 Caddy / Cloudflare Tunnel 终止 HTTPS：
 
 ```bash
-# 1. 生成自签名证书
-curl -sSL https://raw.githubusercontent.com/llaoj/gcopy/main/scripts/gen-cert.sh | bash
-
-# 2. 启动
-./gcopy -tls-cert-file=cert.pem -tls-key-file=key.pem
+# cert.pem 和 key.pem 必须是客户端信任的证书
+./gcopy -tls-cert-file=/path/to/fullchain.pem -tls-key-file=/path/to/privkey.pem
 ```
 
-访问 `https://<host>:3375`，浏览器会提示证书不受信任，选择继续即可。
+访问 `https://<host>:3375`。
 
-> 也可以使用正式证书或反向代理提供 HTTPS，参见下方 [HTTPS 配置](#https-配置)。
+> 不建议使用自签名证书部署：浏览器在手动继续后可以打开页面，但会拦截不受信任 HTTPS 上的文件下载。参见下方 [HTTPS 配置](#https-配置)。
 
 ## 认证
 
@@ -47,17 +44,9 @@ curl -sSL https://raw.githubusercontent.com/llaoj/gcopy/main/scripts/gen-cert.sh
 
 ## HTTPS 配置
 
-浏览器剪贴板 API 要求 HTTPS，必须配置 HTTPS 才能正常使用。
+浏览器剪贴板 API 要求 HTTPS。请使用客户端信任的证书，或通过带自动 HTTPS 的反向代理部署。
 
-### 使用自签名证书（快速测试）
-
-```bash
-curl -sSL https://raw.githubusercontent.com/llaoj/gcopy/main/scripts/gen-cert.sh | bash
-```
-
-使用该脚本生成本地自签名证书，浏览器会提示证书不受信任，选择继续即可。
-
-或者，生产环境推荐为域名申请正式证书，然后：
+不建议使用自签名证书部署：浏览器会拦截不受信任 HTTPS 上的文件下载。请使用正式域名证书或反向代理 / Tunnel。
 
 ### 配置域名证书
 
@@ -99,8 +88,12 @@ GCopy 以 HTTP 启动，由反向代理（Nginx、Caddy 等）处理 TLS：
 使用 `scripts/dev.sh` 启动开发环境，前后端作为独立进程运行并支持热更新：
 
 ```bash
+brew install mkcert
+mkcert -install
 ./scripts/dev.sh
 ```
+
+开发环境需要 `mkcert`。Chrome 会拒绝从不受信任的自签 HTTPS 证书下载文件，所以脚本会生成受本地信任的证书，覆盖 `localhost`、`127.0.0.1`、`::1` 和当前局域网 IP。
 
 - 前端：`https://localhost:3375`（Next.js 开发服务器，HTTPS）
 - 后端：`http://localhost:3376`（Go 服务器）

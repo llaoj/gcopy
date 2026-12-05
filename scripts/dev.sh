@@ -49,7 +49,7 @@ CERT_FILE="$ROOT_DIR/.dev/127.0.0.1.pem"
 KEY_FILE="$ROOT_DIR/.dev/127.0.0.1-key.pem"
 
 mkdir -p "$ROOT_DIR/.dev"
-"$ROOT_DIR/scripts/gen-cert.sh" "$CERT_FILE" "$KEY_FILE"
+"$ROOT_DIR/scripts/gen-cert.sh" "$CERT_FILE" "$KEY_FILE" "$LAN_IP" --dev
 
 # Start backend in background
 echo "Starting backend..."

@@ -68,13 +68,11 @@ curl -fsSL https://gcopy.link/api/v1/clipboard -H "Authorization: Bearer 你的8
 ### 3. 30 秒私有部署（Docker）
 
 > [!NOTE]
-> 现代浏览器的 Clipboard API 强制要求 **HTTPS** 安全上下文。你可以使用 GCopy 内置的 TLS 参数，也可以配合 Caddy / Nginx / Cloudflare Tunnel 提供 HTTPS。
+> 现代浏览器的 Clipboard API 强制要求 **HTTPS** 安全上下文。请使用客户端信任的证书，或通过 Caddy / Cloudflare Tunnel 提供 HTTPS。不建议使用自签名证书部署，因为浏览器会拦截不受信任 HTTPS 上的文件下载。
 
 ```bash
-# 1. 快速生成自签名证书（生产环境也可挂载正式域名证书或使用反向代理）
-curl -sSL https://raw.githubusercontent.com/llaoj/gcopy/main/scripts/gen-cert.sh | bash
-
-# 2. 启动单容器服务（国内也可拉取 registry.cn-beijing.aliyuncs.com/llaoj/gcopy:latest）
+# cert.pem 和 key.pem 必须是客户端信任的证书
+# （或改用 Caddy / Cloudflare Tunnel 终止 HTTPS，不使用 GCOPY_TLS_*）
 docker run -d \
   --name gcopy \
   --restart unless-stopped \

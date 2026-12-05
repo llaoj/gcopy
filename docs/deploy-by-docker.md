@@ -4,13 +4,10 @@ GCopy provides a single container image with frontend embedded in the Go binary.
 
 ## Quick Start
 
-The browser Clipboard API requires HTTPS. The following example uses a self-signed certificate:
+The browser Clipboard API requires HTTPS. Mount a certificate that clients trust, or terminate HTTPS with Caddy / Cloudflare Tunnel:
 
 ```bash
-# 1. Generate a self-signed certificate
-curl -sSL https://raw.githubusercontent.com/llaoj/gcopy/main/scripts/gen-cert.sh | bash
-
-# 2. Start the container
+# cert.pem and key.pem must be trusted by clients
 docker run -d \
   --name gcopy \
   --restart unless-stopped \
@@ -22,9 +19,9 @@ docker run -d \
   llaoj/gcopy:latest
 ```
 
-Visit `https://<host>:3375`. The browser will warn about the self-signed certificate — proceed to continue.
+Visit `https://<host>:3375`.
 
-> You can also use a valid certificate or a reverse proxy for HTTPS. See [Automatic HTTPS with Caddy](#automatic-https-with-caddy), [Cloudflare Tunnel](#cloudflare-tunnel-no-public-ip-home-nas), or [TLS Configuration](#tls-built-in-https) below.
+> Self-signed certificates are not suitable for deployment: browsers may open the page after a warning, but they block file downloads over untrusted HTTPS. For automatic trusted HTTPS, see [Automatic HTTPS with Caddy](#automatic-https-with-caddy), [Cloudflare Tunnel](#cloudflare-tunnel-no-public-ip-home-nas), or [TLS Configuration](#tls-built-in-https) below.
 
 ## Automatic HTTPS with Caddy
 

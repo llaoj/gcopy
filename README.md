@@ -68,13 +68,11 @@ See **[CLI, SSH & iOS Shortcuts Guide](https://docs.gcopy.link/guide/cli)** for 
 ### 3. Self-Host in 30 Seconds (Docker)
 
 > [!NOTE]
-> Modern browsers require **HTTPS** (Secure Context) to grant Clipboard API access. You can use GCopy's built-in TLS flags or place it behind Caddy / Nginx / Cloudflare Tunnel.
+> Modern browsers require **HTTPS** (Secure Context) to grant Clipboard API access. Use a trusted certificate (or place GCopy behind Caddy / Cloudflare Tunnel). Self-signed certificates are not suitable for deployment because browsers block file downloads over untrusted HTTPS.
 
 ```bash
-# 1. Generate a quick self-signed cert (or bring your own domain cert / reverse proxy)
-curl -sSL https://raw.githubusercontent.com/llaoj/gcopy/main/scripts/gen-cert.sh | bash
-
-# 2. Run the all-in-one container
+# cert.pem and key.pem must be a trusted certificate for your host
+# (or terminate HTTPS with Caddy / Cloudflare Tunnel instead of GCOPY_TLS_*)
 docker run -d \
   --name gcopy \
   --restart unless-stopped \
