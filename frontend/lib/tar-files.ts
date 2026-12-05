@@ -10,7 +10,7 @@ const TAR_END_BYTES = TAR_BLOCK_BYTES * 2;
 
 const textEncoder = new TextEncoder();
 
-interface TarHeaderInput {
+export interface TarHeaderInput {
   name: string;
   prefix: string;
   size: number;
@@ -215,7 +215,7 @@ function tarTimestamp(milliseconds: number): number {
   return Math.max(0, Math.floor(milliseconds / 1000));
 }
 
-function buildTarHeader({
+export function buildTarHeader({
   name,
   prefix,
   size,

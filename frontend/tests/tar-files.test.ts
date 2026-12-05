@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createTarFile } from "../lib/tar-files";
+import { buildTarHeader, createTarFile } from "../lib/tar-files";
 
 const TAR_BLOCK_BYTES = 512;
 const decoder = new TextDecoder();
@@ -163,16 +163,17 @@ describe("createTarFile", () => {
     assert.equal(decoder.decode(entry.data), "utf8");
   });
 
-  it("encodes sizes above 8 GiB with GNU base-256", async () => {
+  it("encodes sizes above 8 GiB with GNU base-256", () => {
     const hugeSize = 8 * 1024 * 1024 * 1024 + 123;
-    const file = new File(["x"], "huge.bin");
-    // The header is the only meaningful part for this archive; overriding
-    // `size` lets the test exercise the base-256 branch without 8 GiB of RAM.
-    Object.defineProperty(file, "size", { value: hugeSize });
+    const header = buildTarHeader({
+      name: "huge.bin",
+      prefix: "",
+      size: hugeSize,
+      mtime: 0,
+    });
 
-    const archive = new Uint8Array(await createTarFile([file]).arrayBuffer());
-    assert.equal(archive[124], 0x80);
-    assert.equal(readNumber(archive, 124, 12), hugeSize);
+    assert.equal(header[124], 0x80);
+    assert.equal(readNumber(header, 124, 12), hugeSize);
   });
 
   it("strips traversal segments from archive paths", async () => {
