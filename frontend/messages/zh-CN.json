@@ -131,7 +131,7 @@
       "streamStarted": "接收端已连接, 开始流式传输...",
       "streamPaused": "接收端连接中断, 等待继续下载...",
       "streamCanceled": "已取消文件传输.",
-      "streamDownloadStarted": "大文件已由浏览器开始流式下载.",
+      "streamDownloadStarted": "大文件开始下载. 同一时间仅限一台设备接收, 其他设备接收会中断传输.",
       "streamE2eeWarning": "该文件超过 {limit} MiB 的内联上限，将通过实时流式传输，且不会进行端到端加密。",
       "streamReplaceConfirm": "{fileName} 正在传输中, 继续操作将中断当前传输, 是否继续?"
     }

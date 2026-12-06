@@ -131,7 +131,7 @@
       "streamStarted": "Receiver connected, streaming file...",
       "streamPaused": "Receiver disconnected, waiting to resume...",
       "streamCanceled": "File transfer canceled.",
-      "streamDownloadStarted": "Large file download started in browser.",
+      "streamDownloadStarted": "Large file download started. One receiver at a time; another will interrupt the transfer.",
       "streamE2eeWarning": "This file exceeds the {limit} MiB inline limit, so it will be streamed live without end-to-end encryption.",
       "streamReplaceConfirm": "{fileName} is currently transferring. Continuing will interrupt it. Continue?"
     }

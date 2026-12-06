@@ -28,6 +28,7 @@ GCopy is a web-based cross-platform clipboard synchronization tool. Without inst
 - When multiple files are selected, GCopy packs them into a single `.tar` archive in the browser without re-compression, so large file sets use very little extra memory.
 - `.tar` opens natively on macOS, Linux, and Windows 11; on Windows 10, use the built-in `tar.exe` (or 7-Zip / WinRAR).
 - On the receiving device, clicking **Sync clipboard** downloads the file automatically.
+- Large files are streamed live: **only one receiver can download at a time**. Starting a download on another device interrupts the current transfer.
 
 ## Local History & Pinning
 
