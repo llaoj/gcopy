@@ -1,4 +1,4 @@
-import { DragEvent, useRef, useState } from "react";
+import { DragEvent, useId, useRef, useState } from "react";
 import { DocumentIcon } from "@heroicons/react/24/outline";
 import clsx from "clsx";
 import { useTranslations } from "next-intl";
@@ -41,6 +41,7 @@ export default function SyncFile({
 }) {
   const t = useTranslations("SyncClipboard");
   const { isMobile } = useDevice();
+  const inputId = useId();
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const transferLocked = waiting || streaming;
@@ -50,7 +51,8 @@ export default function SyncFile({
   return (
     <div className="pb-4 flex flex-col">
       <div className="relative flex-1 flex flex-col">
-        <div
+        <label
+          htmlFor={disabled ? undefined : inputId}
           className={clsx(
             "preview flex-1 min-h-28 md:min-h-40 border rounded-box flex flex-col items-center justify-center gap-y-1 px-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-base-content/20",
             disabled ? "cursor-progress" : "cursor-pointer",
@@ -85,9 +87,8 @@ export default function SyncFile({
           role={disabled ? undefined : "button"}
           tabIndex={disabled ? -1 : 0}
           onClick={(ev) => {
-            ev.currentTarget.blur();
-            if (!disabled) {
-              fileInputRef.current?.click();
+            if (disabled) {
+              ev.preventDefault();
             }
           }}
           onKeyDown={(ev) => {
@@ -126,6 +127,7 @@ export default function SyncFile({
                   type="button"
                   className="text-sm font-medium text-base-content/50 hover:text-base-content hover:underline focus-visible:underline"
                   onClick={(ev) => {
+                    ev.preventDefault();
                     ev.stopPropagation();
                     onCancelTransfer?.();
                   }}
@@ -135,9 +137,10 @@ export default function SyncFile({
               )}
             </>
           )}
-        </div>
+        </label>
       </div>
       <input
+        id={inputId}
         type="file"
         hidden
         multiple
