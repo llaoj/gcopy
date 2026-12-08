@@ -91,6 +91,9 @@ func TestStreamClipboardEndToEndAndZeroWallMemory(t *testing.T) {
 	if s.wall.UsedBytes() > 1024 {
 		t.Fatalf("Wall UsedBytes = %d, expected only tiny metadata overhead", s.wall.UsedBytes())
 	}
+	if got := s.wall.Get(token).MIMEType; got != "application/octet-stream" {
+		t.Fatalf("stored stream MIME = %q, want application/octet-stream", got)
+	}
 
 	offerEvent := <-listener
 	if !offerEvent.Stream || offerEvent.Type != gcopy.TypeFile || offerEvent.PullOffset != nil {
@@ -140,6 +143,9 @@ func TestStreamClipboardEndToEndAndZeroWallMemory(t *testing.T) {
 
 	if got := pw.Header().Get("Accept-Ranges"); got != "bytes" {
 		t.Fatalf("Accept-Ranges = %q, want bytes", got)
+	}
+	if got := pw.Header().Get("Content-Type"); got != "application/octet-stream" {
+		t.Fatalf("Content-Type = %q, want application/octet-stream", got)
 	}
 	if disp := pw.Header().Get("Content-Disposition"); !strings.Contains(disp, "filename*=UTF-8''") {
 		t.Fatalf("Content-Disposition = %q, want RFC5987 filename*", disp)

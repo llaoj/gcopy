@@ -24,10 +24,9 @@ func (s *Server) registerStreamClipboardHandler(c *gin.Context, userID string) {
 		return
 	}
 
-	mimeType := strings.TrimSpace(c.GetHeader("Content-Type"))
-	if mimeType == "" || strings.HasPrefix(mimeType, "application/x-www-form-urlencoded") {
-		mimeType = "application/octet-stream"
-	}
+	// Streaming entries are always TypeFile: derive a download MIME instead of
+	// trusting the client-supplied Content-Type.
+	mimeType, _ := sanitizeClipboardMIMEType(gcopy.TypeFile, c.GetHeader("Content-Type"))
 	clientName := parseClientName(c.GetHeader("User-Agent"))
 
 	now := time.Now()
@@ -105,7 +104,10 @@ func (s *Server) serveStreamClipboard(c *gin.Context, userID string, clipboard *
 		return
 	}
 
-	c.Header("Content-Type", clipboard.MIMEType)
+	// Re-derive the MIME from the clipboard type so stale or malicious stored
+	// values cannot be served as an executable document.
+	mimeType, _ := sanitizeClipboardMIMEType(clipboard.Type, clipboard.MIMEType)
+	c.Header("Content-Type", mimeType)
 	c.Header("Content-Length", strconv.FormatInt(end-start+1, 10))
 	c.Header("Accept-Ranges", "bytes")
 	c.Header("ETag", etag)

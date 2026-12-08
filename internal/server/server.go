@@ -141,16 +141,19 @@ func (s *Server) getClipboardHandler(c *gin.Context) {
 		return
 	}
 
+	mimeType, inline := sanitizeClipboardMIMEType(clipboard.Type, clipboard.MIMEType)
+
 	c.Status(http.StatusOK)
-	c.Header("Content-Type", clipboard.MIMEType)
+	c.Header("Content-Type", mimeType)
 	c.Header("Content-Length", strconv.Itoa(len(clipboard.Data)))
 	c.Header(gcopy.HeaderIndex, strconv.FormatInt(clipboard.Index, 10))
 	c.Header(gcopy.HeaderType, clipboard.Type)
 	c.Header(gcopy.HeaderFileName, clipboard.FileName)
 	c.Header(gcopy.HeaderClientName, clipboard.ClientName)
-	// 强制浏览器下载文件而不是渲染，对 iOS Safari 特别重要
-	if clipboard.Type == gcopy.TypeFile {
-		c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", clipboard.FileName))
+	// 只有纯文本和白名单光栅图允许内联；其余一律下载，避免客户端可控的
+	// Content-Type 让存储内容在 GCopy 源上作为文档执行（对 iOS Safari 也重要）。
+	if !inline {
+		c.Header("Content-Disposition", formatAttachmentDisposition(clipboardAttachmentFileName(clipboard)))
 	}
 	if _, err := c.Writer.Write(clipboard.Data); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "Write data failed"})
@@ -294,26 +297,20 @@ func (s *Server) updateClipboardHandler(c *gin.Context) {
 	}
 
 	switch clipboardType {
-	case gcopy.TypeText:
-		if mimeType == "" || strings.HasPrefix(mimeType, "application/x-www-form-urlencoded") {
-			mimeType = "text/plain; charset=utf-8"
-		}
-	case gcopy.TypeScreenshot:
-		if mimeType == "" || strings.HasPrefix(mimeType, "application/x-www-form-urlencoded") {
-			mimeType = "image/png"
-		}
+	case gcopy.TypeText, gcopy.TypeScreenshot:
+		// MIME defaults and allowlisting are handled by the sanitizer below.
 	case gcopy.TypeFile:
 		if fileName == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"message": "Request header invalid"})
 			return
 		}
-		if mimeType == "" || strings.HasPrefix(mimeType, "application/x-www-form-urlencoded") {
-			mimeType = "application/octet-stream"
-		}
 	default:
 		c.JSON(http.StatusBadRequest, gin.H{"message": "Request header invalid"})
 		return
 	}
+
+	// Never persist a security-sensitive MIME type chosen by the client.
+	mimeType, _ = sanitizeClipboardMIMEType(clipboardType, mimeType)
 
 	clientName := parseClientName(c.Request.Header.Get("User-Agent"))
 
@@ -381,6 +378,12 @@ func parseClientName(rawUA string) string {
 func (s *Server) securityHeadersMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("X-Content-Type-Options", "nosniff")
+		if strings.HasPrefix(c.Request.URL.Path, "/api/v1/") {
+			// API responses carry user-controlled clipboard bytes. A restrictive
+			// CSP keeps them inert on the GCopy origin even if a response ever
+			// declares an HTML content type.
+			c.Header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+		}
 		// Only advertise HSTS when the request actually arrived over HTTPS.
 		if c.Request.TLS != nil || strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https") {
 			c.Header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")

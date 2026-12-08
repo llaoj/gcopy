@@ -289,7 +289,7 @@ func TestClipboardEdgeCasesAndConcurrency(t *testing.T) {
 	reqFilePull := httptest.NewRequest(http.MethodGet, "/api/v1/clipboard", nil)
 	reqFilePull.Header.Set("Authorization", "Bearer G8K2P9X4")
 	router.ServeHTTP(recFilePull, reqFilePull)
-	if got := recFilePull.Header().Get("Content-Disposition"); got != `attachment; filename="report.pdf"` {
+	if got := recFilePull.Header().Get("Content-Disposition"); got != `attachment; filename="report.pdf"; filename*=UTF-8''report.pdf` {
 		t.Fatalf("Content-Disposition = %q", got)
 	}
 
@@ -454,4 +454,147 @@ func TestSecurityAndCacheMiddlewares(t *testing.T) {
 	if recHTTPS.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" {
 		t.Fatalf("static Cache-Control = %q", recHTTPS.Header().Get("Cache-Control"))
 	}
+}
+
+func TestClipboardContentTypeIsNotClientControlled(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	logger := newSilentLogger()
+	s := &Server{
+		wall:   NewWall(logger, 0),
+		config: &config.Config{InlineContentLimitMB: 1},
+		log:    logger,
+	}
+
+	r := gin.New()
+	r.Use(s.securityHeadersMiddleware())
+	v1 := r.Group("/api/v1")
+	v1.Use(s.verifyAuthMiddleware)
+	v1.GET("/clipboard", s.getClipboardHandler)
+	v1.POST("/clipboard", s.updateClipboardHandler)
+
+	push := func(body string, headers map[string]string) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/clipboard", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer G8K2P9X4")
+		for key, value := range headers {
+			req.Header.Set(key, value)
+		}
+		r.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("push status = %d, body = %s", rec.Code, rec.Body.String())
+		}
+	}
+
+	pull := func() *httptest.ResponseRecorder {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/clipboard", nil)
+		req.Header.Set("Authorization", "Bearer G8K2P9X4")
+		r.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("pull status = %d, want 200", rec.Code)
+		}
+		return rec
+	}
+
+	t.Run("html stored as text is served as inert plain text", func(t *testing.T) {
+		push(`<script>alert(document.domain)</script>`, map[string]string{
+			"Content-Type":   "text/html",
+			gcopy.HeaderType: gcopy.TypeText,
+		})
+		rec := pull()
+		if got := rec.Header().Get("Content-Type"); !strings.HasPrefix(got, "text/plain") {
+			t.Fatalf("Content-Type = %q, want text/plain*", got)
+		}
+		if got := rec.Header().Get("Content-Disposition"); got != "" {
+			t.Fatalf("Content-Disposition = %q, want inline text", got)
+		}
+		if got := rec.Header().Get("Content-Security-Policy"); !strings.Contains(got, "default-src 'none'") {
+			t.Fatalf("Content-Security-Policy = %q, want default-src 'none'", got)
+		}
+		if got := rec.Body.String(); got != `<script>alert(document.domain)</script>` {
+			t.Fatalf("body changed: %q", got)
+		}
+	})
+
+	t.Run("html stored as screenshot is forced to download", func(t *testing.T) {
+		push(`<script>alert(1)</script>`, map[string]string{
+			"Content-Type":   "text/html",
+			gcopy.HeaderType: gcopy.TypeScreenshot,
+		})
+		rec := pull()
+		if got := rec.Header().Get("Content-Type"); got != "application/octet-stream" {
+			t.Fatalf("Content-Type = %q, want application/octet-stream", got)
+		}
+		if got := rec.Header().Get("Content-Disposition"); !strings.HasPrefix(got, "attachment;") {
+			t.Fatalf("Content-Disposition = %q, want attachment", got)
+		}
+	})
+
+	t.Run("svg screenshot is forced to download", func(t *testing.T) {
+		push(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`, map[string]string{
+			"Content-Type":   "image/svg+xml",
+			gcopy.HeaderType: gcopy.TypeScreenshot,
+		})
+		rec := pull()
+		if got := rec.Header().Get("Content-Type"); got != "application/octet-stream" {
+			t.Fatalf("Content-Type = %q, want application/octet-stream", got)
+		}
+		if got := rec.Header().Get("Content-Disposition"); !strings.HasPrefix(got, "attachment;") {
+			t.Fatalf("Content-Disposition = %q, want attachment", got)
+		}
+	})
+
+	t.Run("raster screenshot stays inline", func(t *testing.T) {
+		push("\x89PNG\r\n", map[string]string{
+			"Content-Type":   "image/png",
+			gcopy.HeaderType: gcopy.TypeScreenshot,
+		})
+		rec := pull()
+		if got := rec.Header().Get("Content-Type"); got != "image/png" {
+			t.Fatalf("Content-Type = %q, want image/png", got)
+		}
+		if got := rec.Header().Get("Content-Disposition"); got != "" {
+			t.Fatalf("Content-Disposition = %q, want inline image", got)
+		}
+	})
+
+	t.Run("screenshot without a declared MIME defaults to png", func(t *testing.T) {
+		for _, contentType := range []string{"", "application/x-www-form-urlencoded"} {
+			push("\x89PNG\r\n", map[string]string{
+				"Content-Type":   contentType,
+				gcopy.HeaderType: gcopy.TypeScreenshot,
+			})
+			rec := pull()
+			if got := rec.Header().Get("Content-Type"); got != "image/png" {
+				t.Fatalf("Content-Type = %q with request Content-Type %q, want image/png", got, contentType)
+			}
+			if got := rec.Header().Get("Content-Disposition"); got != "" {
+				t.Fatalf("Content-Disposition = %q, want inline image", got)
+			}
+		}
+	})
+
+	t.Run("file with quoted filename is escaped", func(t *testing.T) {
+		push("pdf", map[string]string{
+			"Content-Type":       "text/html",
+			gcopy.HeaderType:     gcopy.TypeFile,
+			gcopy.HeaderFileName: `evil"; filename="x.pdf`,
+		})
+		rec := pull()
+		if got := rec.Header().Get("Content-Type"); got != "application/octet-stream" {
+			t.Fatalf("Content-Type = %q, want application/octet-stream", got)
+		}
+		disposition := rec.Header().Get("Content-Disposition")
+		if !strings.HasPrefix(disposition, "attachment;") {
+			t.Fatalf("Content-Disposition = %q, want attachment", disposition)
+		}
+		if strings.Contains(disposition, `evil";`) {
+			t.Fatalf("Content-Disposition = %q, quoted filename was not escaped", disposition)
+		}
+		if !strings.Contains(disposition, `filename="evil_;`) {
+			t.Fatalf("Content-Disposition = %q, want escaped ASCII filename", disposition)
+		}
+	})
 }
