@@ -5,6 +5,7 @@ import {
   deleteStreamClipboard,
   pushStreamChunks,
   registerStreamClipboard,
+  type StreamChunkPut,
 } from "../lib/stream-upload";
 import { createTarFile } from "../lib/tar-files";
 
@@ -48,33 +49,26 @@ describe("stream-upload", () => {
     const receivedChunks: { offset: number; bytes: Uint8Array }[] = [];
     let callCount = 0;
 
-    const mockFetch = (async (
-      _url: string | URL | Request,
-      init?: RequestInit,
-    ) => {
+    const putImpl: StreamChunkPut = async ({ headers, body }) => {
       callCount += 1;
-      const headers = init?.headers as Record<string, string>;
-      const offset = Number(headers["X-Offset"]);
-      const bytes = new Uint8Array(await (init?.body as Blob).arrayBuffer());
+      const chunkStart = Number(headers["X-Offset"]);
+      const bytes = new Uint8Array(await body.arrayBuffer());
 
       // Simulate transient 502 on 2nd call
       if (callCount === 2) {
-        return new Response(null, { status: 502 });
+        return { status: 502, offsetHeader: null };
       }
       // Simulate Range jump to offset 70 on 3rd call
       if (callCount === 3) {
-        return new Response(null, {
-          status: 409,
-          headers: { "X-Offset": "70" },
-        });
+        return { status: 409, offsetHeader: "70" };
       }
 
-      receivedChunks.push({ offset, bytes });
-      return new Response(null, {
+      receivedChunks.push({ offset: chunkStart, bytes });
+      return {
         status: 200,
-        headers: { "X-Offset": String(offset + bytes.byteLength) },
-      });
-    }) as typeof fetch;
+        offsetHeader: String(chunkStart + bytes.byteLength),
+      };
+    };
 
     const progresses: number[] = [];
     let retries = 0;
@@ -92,7 +86,7 @@ describe("stream-upload", () => {
       onRetry: () => {
         retries += 1;
       },
-      fetchImpl: mockFetch,
+      putImpl,
     });
 
     assert.deepEqual(res, { outcome: "completed" });
@@ -104,15 +98,14 @@ describe("stream-upload", () => {
         [70, 30],
       ],
     );
-    assert.deepEqual(progresses, [40, 100]);
+    assert.deepEqual(progresses, [40, 70, 100]);
   });
 
   it("pauses when receiver disconnects (409 X-Offset: -1) and builds download URLs", async () => {
-    const mockFetch = (async () =>
-      new Response(null, {
-        status: 409,
-        headers: { "X-Offset": "-1" },
-      })) as typeof fetch;
+    const putImpl: StreamChunkPut = async () => ({
+      status: 409,
+      offsetHeader: "-1",
+    });
 
     const res = await pushStreamChunks({
       blob: new Blob(["hello"]),
@@ -120,7 +113,7 @@ describe("stream-upload", () => {
       startOffset: 0,
       headers: {},
       signal: new AbortController().signal,
-      fetchImpl: mockFetch,
+      putImpl,
     });
     assert.deepEqual(res, { outcome: "paused" });
 
@@ -151,14 +144,11 @@ describe("stream-upload", () => {
     const expected = new Uint8Array(await archive.arrayBuffer());
 
     const received: Uint8Array[] = [];
-    const mockFetch = (async (
-      _url: string | URL | Request,
-      init?: RequestInit,
-    ) => {
-      const chunk = await (init?.body as Blob).arrayBuffer();
+    const putImpl: StreamChunkPut = async ({ body }) => {
+      const chunk = await body.arrayBuffer();
       received.push(new Uint8Array(chunk));
-      return new Response(null, { status: 200 });
-    }) as typeof fetch;
+      return { status: 200, offsetHeader: null };
+    };
 
     const result = await pushStreamChunks({
       blob: archive,
@@ -167,7 +157,7 @@ describe("stream-upload", () => {
       chunkSize: 700,
       headers: {},
       signal: new AbortController().signal,
-      fetchImpl: mockFetch,
+      putImpl,
     });
 
     assert.deepEqual(result, { outcome: "completed" });
@@ -179,5 +169,155 @@ describe("stream-upload", () => {
     }
     assert.equal(offset, expected.length);
     assert.deepEqual(streamed, expected);
+  });
+
+  it("reports in-chunk transport progress and calibrates it with acked offsets", async () => {
+    const blob = new Blob([new Uint8Array(100)]);
+    const progresses: number[] = [];
+    const putImpl: StreamChunkPut = async ({
+      headers,
+      body,
+      onUploadProgress,
+    }) => {
+      const chunkStart = Number(headers["X-Offset"]);
+      onUploadProgress?.(body.size);
+      return {
+        status: 200,
+        offsetHeader: String(chunkStart + body.size),
+      };
+    };
+
+    const result = await pushStreamChunks({
+      blob,
+      index: 7,
+      startOffset: 0,
+      chunkSize: 40,
+      headers: {},
+      signal: new AbortController().signal,
+      progressThrottleMs: 0,
+      onProgress: (percent) => progresses.push(percent),
+      putImpl,
+    });
+
+    assert.deepEqual(result, { outcome: "completed" });
+    // 40 and 80 come from transport progress inside each chunk, 99 is the cap
+    // while the last chunk is in flight, and 100 only arrives with the ack.
+    assert.deepEqual(progresses, [40, 80, 99, 100]);
+  });
+
+  it("keeps progress below 100 until the final byte is acknowledged", async () => {
+    const blob = new Blob([new Uint8Array(1000)]);
+    const progresses: number[] = [];
+    const putImpl: StreamChunkPut = async ({ headers, body }) => {
+      const chunkStart = Number(headers["X-Offset"]);
+      return {
+        status: 200,
+        offsetHeader: String(chunkStart + body.size),
+      };
+    };
+
+    const result = await pushStreamChunks({
+      blob,
+      index: 11,
+      startOffset: 0,
+      chunkSize: 999,
+      headers: {},
+      signal: new AbortController().signal,
+      onProgress: (percent) => progresses.push(percent),
+      putImpl,
+    });
+
+    assert.deepEqual(result, { outcome: "completed" });
+    // 999/1000 wraps to 100 with Math.round; the last byte is still in flight.
+    assert.deepEqual(progresses, [99, 100]);
+  });
+
+  it("sends chunks through XHR with the expected headers and upload progress", async () => {
+    class FakeXMLHttpRequest {
+      static last: FakeXMLHttpRequest | null = null;
+      method = "";
+      url = "";
+      status = 0;
+      headers: Record<string, string> = {};
+      responseHeaders: Record<string, string> = {};
+      upload: {
+        onprogress?: (event: {
+          lengthComputable: boolean;
+          loaded: number;
+        }) => void;
+      } = {};
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onabort: (() => void) | null = null;
+
+      constructor() {
+        FakeXMLHttpRequest.last = this;
+      }
+
+      open(method: string, url: string) {
+        this.method = method;
+        this.url = url;
+      }
+
+      setRequestHeader(name: string, value: string) {
+        this.headers[name] = value;
+      }
+
+      getResponseHeader(name: string) {
+        return this.responseHeaders[name.toLowerCase()] ?? null;
+      }
+
+      send(body: Blob) {
+        setTimeout(() => {
+          this.upload.onprogress?.({
+            lengthComputable: true,
+            loaded: body.size,
+          });
+          this.status = 200;
+          this.responseHeaders["x-offset"] = String(
+            Number(this.headers["X-Offset"]) + body.size,
+          );
+          this.onload?.();
+        }, 0);
+      }
+
+      abort() {
+        this.onabort?.();
+      }
+    }
+
+    const globalWithXHR = globalThis as typeof globalThis & {
+      XMLHttpRequest?: typeof XMLHttpRequest;
+    };
+    const original = globalWithXHR.XMLHttpRequest;
+    globalWithXHR.XMLHttpRequest =
+      FakeXMLHttpRequest as unknown as typeof XMLHttpRequest;
+
+    try {
+      const progresses: number[] = [];
+      const result = await pushStreamChunks({
+        blob: new Blob([new Uint8Array(8)]),
+        index: 5,
+        startOffset: 0,
+        chunkSize: 8,
+        headers: { Authorization: "Bearer G8K2P9X4" },
+        signal: new AbortController().signal,
+        progressThrottleMs: 0,
+        onProgress: (percent) => progresses.push(percent),
+      });
+
+      assert.deepEqual(result, { outcome: "completed" });
+      assert.deepEqual(progresses, [99, 100]);
+
+      const xhr = FakeXMLHttpRequest.last;
+      assert.ok(xhr);
+      assert.equal(xhr.method, "PUT");
+      assert.equal(xhr.url, "/api/v1/clipboard");
+      assert.equal(xhr.headers["X-Index"], "5");
+      assert.equal(xhr.headers["X-Offset"], "0");
+      assert.equal(xhr.headers["Authorization"], "Bearer G8K2P9X4");
+    } finally {
+      globalWithXHR.XMLHttpRequest = original;
+    }
   });
 });

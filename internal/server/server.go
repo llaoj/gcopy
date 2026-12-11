@@ -172,12 +172,18 @@ func (s *Server) currentClipboardEvent(userID string) ClipboardEvent {
 	if clipboard == nil {
 		return ClipboardEvent{Index: 0}
 	}
-	return ClipboardEvent{
+	event := ClipboardEvent{
 		Index:      clipboard.Index,
 		Type:       clipboard.Type,
 		ClientName: clipboard.ClientName,
 		Stream:     clipboard.Stream != nil,
 	}
+	if clipboard.Stream != nil {
+		if offset, active := clipboard.Stream.PullOffset(); active {
+			event.PullOffset = &offset
+		}
+	}
+	return event
 }
 
 const sseHeartbeatInterval = 25 * time.Second

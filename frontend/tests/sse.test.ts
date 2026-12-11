@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { consumeSSEStream } from "../lib/sse";
+import { consumeSSEStream, SSEIdleTimeoutError } from "../lib/sse";
 
 function streamFromChunks(chunks: string[]): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
@@ -46,5 +46,25 @@ describe("consumeSSEStream", () => {
     });
 
     assert.deepEqual(received, ["line1\nline2", '{"index":42}']);
+  });
+
+  it("cancels a stalled stream and rejects after the idle timeout", async () => {
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        // One heartbeat, then no further chunks: the connection is dead even
+        // though it has not produced a network error.
+        controller.enqueue(new TextEncoder().encode(": ping\n\n"));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+
+    await assert.rejects(
+      consumeSSEStream(stream, () => {}, { idleTimeoutMs: 20 }),
+      (error: unknown) => error instanceof SSEIdleTimeoutError,
+    );
+    assert.equal(cancelled, true);
   });
 });

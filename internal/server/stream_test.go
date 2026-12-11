@@ -141,6 +141,12 @@ func TestStreamClipboardEndToEndAndZeroWallMemory(t *testing.T) {
 		t.Fatalf("timed out waiting for pullOffset SSE")
 	}
 
+	// Reconnecting SSE delivers the pending pull offset in its initial snapshot,
+	// so a lost pullOffset event heals on reconnect.
+	if event := s.currentClipboardEvent(token); event.PullOffset == nil || *event.PullOffset != 0 {
+		t.Fatalf("initial stream event PullOffset = %v, want 0", event.PullOffset)
+	}
+
 	if got := pw.Header().Get("Accept-Ranges"); got != "bytes" {
 		t.Fatalf("Accept-Ranges = %q, want bytes", got)
 	}

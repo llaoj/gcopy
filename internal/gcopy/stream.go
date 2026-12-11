@@ -55,6 +55,18 @@ func NewClipboardStream() *ClipboardStream {
 	}
 }
 
+// PullOffset reports the offset the active receiver is waiting for, and whether
+// a download session is currently open. The SSE initial snapshot uses it so a
+// sender can resume after reconnecting.
+func (s *ClipboardStream) PullOffset() (int64, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.active == nil || s.active.closed.Load() {
+		return 0, false
+	}
+	return s.active.expectedNext, true
+}
+
 func (s *ClipboardStream) IsExpired(idleTTL time.Duration) bool {
 	if idleTTL <= 0 {
 		return false

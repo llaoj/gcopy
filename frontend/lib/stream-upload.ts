@@ -1,6 +1,8 @@
 export const STREAM_CHUNK_BYTES = 8 * 1024 * 1024; // 8 MiB
+const STREAM_CHUNK_URL = "/api/v1/clipboard";
 const MAX_CHUNK_RETRIES = 3;
 const DEFAULT_RETRY_BASE_DELAY_MS = 800;
+const DEFAULT_PROGRESS_THROTTLE_MS = 200;
 
 export type StreamPushResult =
   | { outcome: "completed" }
@@ -9,6 +11,22 @@ export type StreamPushResult =
   | { outcome: "superseded" }
   | { outcome: "unauthorized" }
   | { outcome: "failed"; message: string };
+
+export interface StreamChunkPutRequest {
+  headers: Record<string, string>;
+  body: Blob;
+  signal: AbortSignal;
+  onUploadProgress?: (loadedBytes: number) => void;
+}
+
+export interface StreamChunkPutResponse {
+  status: number;
+  offsetHeader: string | null;
+}
+
+export type StreamChunkPut = (
+  request: StreamChunkPutRequest,
+) => Promise<StreamChunkPutResponse>;
 
 export async function registerStreamClipboard({
   fileName,
@@ -23,7 +41,7 @@ export async function registerStreamClipboard({
   headers: Record<string, string>;
   fetchImpl?: typeof fetch;
 }): Promise<{ status: number; index: number }> {
-  const response = await fetchImpl("/api/v1/clipboard", {
+  const response = await fetchImpl(STREAM_CHUNK_URL, {
     method: "POST",
     headers: {
       ...headers,
@@ -54,7 +72,7 @@ export async function deleteStreamClipboard({
     return;
   }
   try {
-    await fetchImpl("/api/v1/clipboard", {
+    await fetchImpl(STREAM_CHUNK_URL, {
       method: "DELETE",
       headers: {
         ...headers,
@@ -70,9 +88,9 @@ export async function deleteStreamClipboard({
 export function buildStreamDownloadUrl(token: string): string {
   const trimmed = token.trim();
   if (!trimmed) {
-    return "/api/v1/clipboard";
+    return STREAM_CHUNK_URL;
   }
-  return `/api/v1/clipboard?token=${encodeURIComponent(trimmed)}`;
+  return `${STREAM_CHUNK_URL}?token=${encodeURIComponent(trimmed)}`;
 }
 
 function waitWithSignal(ms: number, signal: AbortSignal): Promise<boolean> {
@@ -93,6 +111,60 @@ function waitWithSignal(ms: number, signal: AbortSignal): Promise<boolean> {
   });
 }
 
+// putChunkWithXHR is the browser transport. XHR is used instead of fetch
+// because only `xhr.upload.onprogress` exposes the bytes handed to the network
+// while a chunk is still in flight.
+function putChunkWithXHR({
+  headers,
+  body,
+  signal,
+  onUploadProgress,
+}: StreamChunkPutRequest): Promise<StreamChunkPutResponse> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    let settled = false;
+
+    const settle = (finish: () => void) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      signal.removeEventListener("abort", handleAbort);
+      finish();
+    };
+
+    const handleAbort = () => xhr.abort();
+
+    xhr.open("PUT", STREAM_CHUNK_URL, true);
+    for (const [name, value] of Object.entries(headers)) {
+      xhr.setRequestHeader(name, value);
+    }
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        onUploadProgress?.(event.loaded);
+      }
+    };
+    xhr.onload = () => {
+      settle(() =>
+        resolve({
+          status: xhr.status,
+          offsetHeader: xhr.getResponseHeader("X-Offset"),
+        }),
+      );
+    };
+    xhr.onerror = () => settle(() => reject(new Error("network")));
+    xhr.onabort = () =>
+      settle(() => reject(new DOMException("Aborted", "AbortError")));
+
+    if (signal.aborted) {
+      settle(() => reject(new DOMException("Aborted", "AbortError")));
+      return;
+    }
+    signal.addEventListener("abort", handleAbort, { once: true });
+    xhr.send(body);
+  });
+}
+
 export async function pushStreamChunks({
   blob,
   index,
@@ -103,7 +175,8 @@ export async function pushStreamChunks({
   onProgress,
   onRetry,
   retryBaseDelayMs = DEFAULT_RETRY_BASE_DELAY_MS,
-  fetchImpl = fetch,
+  progressThrottleMs = DEFAULT_PROGRESS_THROTTLE_MS,
+  putImpl,
 }: {
   blob: Blob;
   index: number;
@@ -114,31 +187,77 @@ export async function pushStreamChunks({
   onProgress?: (percent: number, sentBytes: number) => void;
   onRetry?: () => void;
   retryBaseDelayMs?: number;
-  fetchImpl?: typeof fetch;
+  progressThrottleMs?: number;
+  // putImpl injects a transport for tests or non-browser environments.
+  // Production always uses XHR so upload progress is observable.
+  putImpl?: StreamChunkPut;
 }): Promise<StreamPushResult> {
   let offset = Math.max(0, startOffset);
   let attempt = 0;
+  let displayedPercent =
+    blob.size > 0 ? Math.min(99, Math.round((offset / blob.size) * 100)) : 0;
+  let lastProgressAt = 0;
+
+  const put: StreamChunkPut = putImpl ?? putChunkWithXHR;
+
+  // reportSent shows transport-level progress inside the current chunk.
+  const reportSent = (chunkStart: number, loadedBytes: number) => {
+    if (!onProgress || blob.size <= 0) {
+      return;
+    }
+    const sent = Math.min(blob.size, chunkStart + loadedBytes);
+    const percent = Math.min(99, Math.floor((sent / blob.size) * 100));
+    if (percent <= displayedPercent) {
+      return;
+    }
+    const now = Date.now();
+    if (progressThrottleMs > 0 && now - lastProgressAt < progressThrottleMs) {
+      return;
+    }
+    displayedPercent = percent;
+    lastProgressAt = now;
+    onProgress(percent, sent);
+  };
+
+  // reportAcked calibrates the displayed progress with the server-confirmed
+  // offset. It is also the only path that may report 100%.
+  const reportAcked = (ackedOffset: number) => {
+    if (!onProgress || blob.size <= 0) {
+      return;
+    }
+    const complete = ackedOffset >= blob.size;
+    const percent = complete
+      ? 100
+      : Math.min(99, Math.floor((ackedOffset / blob.size) * 100));
+    if (percent <= displayedPercent) {
+      return;
+    }
+    displayedPercent = percent;
+    lastProgressAt = Date.now();
+    onProgress(percent, ackedOffset);
+  };
 
   while (offset < blob.size) {
     if (signal.aborted) {
       return { outcome: "aborted" };
     }
 
-    const end = Math.min(offset + chunkSize, blob.size);
-    const chunk = blob.slice(offset, end);
+    const chunkStart = offset;
+    const end = Math.min(chunkStart + chunkSize, blob.size);
+    const chunk = blob.slice(chunkStart, end);
 
-    let response: Response;
+    let response: StreamChunkPutResponse;
     try {
-      response = await fetchImpl("/api/v1/clipboard", {
-        method: "PUT",
+      response = await put({
         headers: {
           ...headers,
           "Content-Type": "application/octet-stream",
           "X-Index": String(index),
-          "X-Offset": String(offset),
+          "X-Offset": String(chunkStart),
         },
         body: chunk,
         signal,
+        onUploadProgress: (loadedBytes) => reportSent(chunkStart, loadedBytes),
       });
     } catch {
       if (signal.aborted) {
@@ -158,26 +277,25 @@ export async function pushStreamChunks({
 
     if (response.status === 200) {
       attempt = 0;
-      const rawNext = response.headers.get("x-offset");
-      const nextOffset = rawNext !== null ? Number(rawNext) : end;
+      const rawNext = response.offsetHeader;
+      const parsedNext = rawNext !== null ? Number(rawNext) : NaN;
       offset =
-        Number.isFinite(nextOffset) && nextOffset > offset ? nextOffset : end;
-      const percent =
-        blob.size > 0
-          ? Math.min(100, Math.round((offset / blob.size) * 100))
-          : 100;
-      onProgress?.(percent, offset);
+        Number.isFinite(parsedNext) && parsedNext > chunkStart
+          ? parsedNext
+          : end;
+      reportAcked(offset);
       continue;
     }
 
     if (response.status === 409) {
-      const rawExpected = response.headers.get("x-offset");
+      const rawExpected = response.offsetHeader;
       const expectedOffset = rawExpected !== null ? Number(rawExpected) : -1;
       if (!Number.isFinite(expectedOffset) || expectedOffset < 0) {
         return { outcome: "paused" };
       }
       attempt = 0;
       offset = expectedOffset;
+      reportAcked(expectedOffset);
       continue;
     }
 

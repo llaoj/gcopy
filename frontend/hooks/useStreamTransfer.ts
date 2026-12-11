@@ -23,6 +23,10 @@ interface ActiveStream {
   index: number;
   file: File;
   abortController: AbortController | null;
+  // Offset of the push currently in flight. A duplicate pullOffset event (for
+  // example the SSE initial snapshot arriving right after a live event) must
+  // not abort and restart the same push.
+  startedOffset: number | null;
 }
 
 export default function useStreamTransfer({
@@ -138,6 +142,7 @@ export default function useStreamTransfer({
         index,
         file,
         abortController: null,
+        startedOffset: null,
       };
       setStreamStatus("waiting");
       onSetFileName(file.name);
@@ -210,16 +215,24 @@ export default function useStreamTransfer({
         return;
       }
 
+      const offset = Math.max(0, event.pullOffset);
+      if (
+        current.abortController !== null &&
+        current.startedOffset === offset
+      ) {
+        return;
+      }
+
       current.abortController?.abort();
       const controller = new AbortController();
       current.abortController = controller;
+      current.startedOffset = offset;
       setStreamStatus("streaming");
       setSyncDirection("out");
 
-      const startOffset = Math.max(0, event.pullOffset);
       const initialPercent =
         current.file.size > 0
-          ? Math.min(100, Math.round((startOffset / current.file.size) * 100))
+          ? Math.min(100, Math.round((offset / current.file.size) * 100))
           : 0;
       addLog({ message: t("logs.streamStarted") });
       addLog({
@@ -231,7 +244,7 @@ export default function useStreamTransfer({
         const result = await pushStreamChunks({
           blob: current.file,
           index: current.index,
-          startOffset,
+          startOffset: offset,
           headers: getAuthHeaders(),
           signal: controller.signal,
           onProgress: (percent) => {
@@ -252,6 +265,7 @@ export default function useStreamTransfer({
           return;
         }
         current.abortController = null;
+        current.startedOffset = null;
 
         switch (result.outcome) {
           case "completed":
