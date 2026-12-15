@@ -1,4 +1,8 @@
-export const STREAM_CHUNK_BYTES = 8 * 1024 * 1024; // 8 MiB
+// Keep chunks small: some deployments sit behind a proxy that buffers the whole
+// upload before forwarding it, so the receiver sees no bytes until a chunk
+// completes. An 8 MiB chunk can exceed the server's receiver wait timeout on a
+// slow uplink; 1 MiB starts streaming much sooner.
+export const STREAM_CHUNK_BYTES = 1 * 1024 * 1024; // 1 MiB
 const STREAM_CHUNK_URL = "/api/v1/clipboard";
 const MAX_CHUNK_RETRIES = 3;
 const DEFAULT_RETRY_BASE_DELAY_MS = 800;

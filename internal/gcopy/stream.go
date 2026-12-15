@@ -12,7 +12,11 @@ import (
 const (
 	StreamBufferSize = 32 * 1024
 	StreamIdleTTL    = 10 * time.Minute
-	ChunkWaitTimeout = 60 * time.Second
+	// ChunkWaitTimeout is how long an active receiver waits for the next sender
+	// chunk before the stream is closed. Keep it generous: some reverse proxies
+	// buffer a whole request body before forwarding it, so a sender on a slow
+	// uplink can be uploading while the server has not received any bytes yet.
+	ChunkWaitTimeout = 2 * time.Minute
 )
 
 var (
