@@ -19,7 +19,7 @@
     "dexie": "^4.0.8",
     "dexie-react-hooks": "^1.1.7",
     "jsqr": "^1.4.0",
-    "next": "^14.2.5",
+    "next": "^15.5.29",
     "next-intl": "^3.26.5",
     "qrcode.react": "^4.2.0",
     "react": "^18.3.1",
